@@ -82,6 +82,18 @@ typedef struct dlight_s {
     int additive;
 } dlight_t;
 
+// A box of hot air over lava (RT_SHOCKWAVE, frame 2): see tr_heathaze.c.
+#define MAX_HEATVOLUMES 16
+
+typedef struct {
+    vec3_t mins;    // z: the lava surface
+    vec3_t maxs;    // z: as high as the heat reaches
+    float haze;     // shimmer strength, 0 to 4
+    float smoke;    // smoke density, 0 to 4
+    vec3_t color;   // light of the lava on the smoke, 0 to 1
+    float soft;     // fade at the sides, world units
+} heatVolume_t;
+
 typedef struct {
     refEntity_t e;
 
@@ -728,6 +740,9 @@ typedef struct {
 
     float autoExposureMinMax[2];
     float toneMinAvgMaxLinear[3];
+
+    int numHeatVolumes;
+    heatVolume_t heatVolumes[MAX_HEATVOLUMES];
 } trRefdef_t;
 
 #define MAX_SKIN_SURFACES 256
@@ -1466,6 +1481,8 @@ typedef struct {
     shaderProgram_t filmShader;
     shaderProgram_t dofShader;
     shaderProgram_t refractShader;
+    shaderProgram_t heatHazeShader;
+    shaderProgram_t lavaSmokeShader;
     shaderProgram_t depthBlurShader[4];
     shaderProgram_t testcubeShader;
 
@@ -2274,6 +2291,16 @@ void R_EdgeChipEndView(void);
 extern cvar_t* r_edgeChipDebug;
 qboolean R_EdgeChipSweepView(const refdef_t* fd, refdef_t* out, qboolean* worldOnly);
 void RB_EdgeChipCapture(void);
+
+/* heat haze and smoke over lava (tr_heathaze.c) */
+extern cvar_t* r_heatHaze;
+void R_HeatHazeInit(void);
+void R_HeatHazeShutdown(void);
+void R_AddHeatVolume(const refEntity_t* ent);
+void R_TakeHeatVolumes(trRefdef_t* refdef);
+void R_ClearHeatVolumes(void);
+void RB_LavaSmoke(FBO_t* fbo, ivec4_t box);
+void RB_HeatHaze(FBO_t* fbo, ivec4_t box);
 
 #define MAX_POLYS 600
 #define MAX_POLYVERTS 3000

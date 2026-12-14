@@ -52,6 +52,7 @@ void R_InitNextFrame(void) {
 }
 
 void RE_ClearScene(void) {
+    R_ClearHeatVolumes();
     r_firstSceneDlight = r_numdlights;
     r_firstSceneEntity = r_numentities;
     r_firstScenePoly = r_numpolys;
@@ -141,6 +142,10 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
     if (!tr.registered) {
         return;
     }
+        return;
+    }
+    if (ent->reType == RT_SHOCKWAVE && ent->frame == 2) {
+        R_AddHeatVolume(ent);
     if (r_numentities >= MAX_REFENTITIES) {
         ri.Printf(PRINT_DEVELOPER, "RE_AddRefEntityToScene: Dropping refEntity, reached MAX_REFENTITIES\n");
         return;
@@ -307,6 +312,7 @@ void RE_BeginScene(const refdef_t* fd) {
     tr.refdef.numPolys = r_numpolys - r_firstScenePoly;
     tr.refdef.polys = &backEndData->polys[r_firstScenePoly];
 
+    R_TakeHeatVolumes(&tr.refdef);
     tr.refdef.num_pshadows = 0;
     tr.refdef.pshadows = &backEndData->pshadows[0];
 

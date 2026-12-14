@@ -73,6 +73,10 @@ typedef enum {
     RT_BEAM_Q3MME,
     RT_RAIL_RINGS_Q3MME,
 
+    // Frame 2 is a box of hot air over lava instead: origin its mins (z the
+    // lava surface), oldorigin its maxs (z as high as the heat reaches),
+    // shaderTexCoord[0] the shimmer strength and [1] the smoke density,
+    // shaderRGBA the lava's light on the smoke, radius the soft edge.
     RT_MAX_REF_ENTITY_TYPE
 } refEntityType_t;
 

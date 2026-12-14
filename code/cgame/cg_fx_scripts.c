@@ -3976,6 +3976,10 @@ static void CG_FX_LoopSound (void)
 	}
 }
 
+		{ "tumble", offsetof(fxParticleDef_t, tumble) },
+		{ "flake", offsetof(fxParticleDef_t, flake) },
+		{ "curl", offsetof(fxParticleDef_t, curl) },
+		{ "cool", offsetof(fxParticleDef_t, cool) },
 static const char *CG_ParseRenderTokens (const char *script)
 {
     char token[MAX_QPATH];

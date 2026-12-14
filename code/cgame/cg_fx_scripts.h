@@ -290,6 +290,10 @@ typedef struct effectScripts_s {
 extern effectScripts_t EffectScripts;
 
 const char* CG_Q3mmeMath(const char* script, float* val, int* error);
+    float tumble;           // radians/s a flake turns in 3D, about an axis that wanders
+    float flake;            // > 0: a flat flake in 3D, one of this many shapes side by side in the image
+    float curl;             // flakes: up to this many radians each half bends, curled like a shaving
+    float cool;             // > 0: seconds the colour and glow take to reach their end values, instead of the whole life
 qboolean CG_RunQ3mmeScript(const char* script, const char* emitterEnd);
 void CG_ReloadQ3mmeScripts(const char* fileName);
 void CG_FreeFxJitTokens(void);
