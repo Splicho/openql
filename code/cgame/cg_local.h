@@ -2245,6 +2245,10 @@ void CG_PlayBloodSound(vec3_t origin);
 
 void CG_GibPlayer(vec3_t playerOrigin, vec3_t dir);
 qboolean CG_Q3GibsEnabled(void);
+// cg_shockwave.c
+void CG_ShockwaveImpact(int weapon, const vec3_t origin, const vec3_t dir);
+void CG_AddShockwaves(void);
+void CG_ShockwaveTest_f(void);
 qboolean CG_Q3BloodEnabled(void);
 qhandle_t CG_ElectroGibSparkShader(vec4_t color);
 void CG_BigExplode(vec3_t playerOrigin);
