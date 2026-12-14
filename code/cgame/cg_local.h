@@ -2245,6 +2245,15 @@ void CG_PlayBloodSound(vec3_t origin);
 
 void CG_GibPlayer(vec3_t playerOrigin, vec3_t dir);
 qboolean CG_Q3GibsEnabled(void);
+// cg_lightfx.c
+qboolean CG_LightFxImpact(int weapon, const vec3_t origin, const vec3_t dir, const float* railColor);
+void CG_LightFxPlayer(centity_t* cent, qboolean enemy, const byte* tint);
+void CG_AddLightFx(void);
+qboolean CG_LightFxFlash(const vec3_t origin, float radius, const float* color);
+qboolean CG_LightFxMissile(const vec3_t origin, float radius, const float* color);
+void CG_LightFxTest_f(void);
+void CG_LightFxStats_f(void);
+
 qboolean CG_Q3BloodEnabled(void);
 qhandle_t CG_ElectroGibSparkShader(vec4_t color);
 void CG_BigExplode(vec3_t playerOrigin);
