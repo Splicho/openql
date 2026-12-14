@@ -1024,6 +1024,9 @@ static consoleCommand_t commands[] = {
     {"clientmute", CG_ClientMute_f},
     {"split", CG_Split_f},
     {"splitnext", CG_SplitNext_f},
+    {"eventfxreload", CG_EventFxReload_f},
+    {"eventfxlist", CG_EventFxList_f},
+    {"eventfxtest", CG_EventFxTest_f},
 };
 
 qboolean CG_ConsoleCommand(void) {
