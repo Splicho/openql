@@ -2233,6 +2233,11 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 
+/* sun shafts (tr_sunshafts.c) */
+void R_SunShaftsInit(void);
+void R_SunShaftsShutdown(void);
+void RB_SunShafts(FBO_t* fbo, ivec4_t box);
+
 #define MAX_POLYS 600
 #define MAX_POLYVERTS 3000
 

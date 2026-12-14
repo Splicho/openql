@@ -1452,6 +1452,7 @@ void R_Init(void) {
     R_FilmInit();
     R_DofInit();
     R_WaterRefractionInit();
+    R_SunShaftsInit();
 
     R_QLPostInit();
 
@@ -1502,6 +1503,7 @@ void RE_Shutdown(qboolean destroyWindow) {
     if (tr.registered) {
         R_IssuePendingRenderCommands();
         R_ShutDownQueries();
+        R_SunShaftsShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();

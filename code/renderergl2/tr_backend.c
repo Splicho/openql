@@ -1251,7 +1251,8 @@ const void* RB_PostProcess(const void* data) {
     srcBox[2] = backEnd.viewParms.viewportWidth;
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
-    // Distance haze is scene-referred, so it lands before tone mapping.
+    // Sun shafts and distance haze are applied before tone mapping.
+    RB_SunShafts(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
 
     if (srcFbo) {
