@@ -1460,6 +1460,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shade_calc.o \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
+  $(B)/renderergl2/tr_fluid.o \
   $(B)/renderergl2/tr_sky.o \
   $(B)/renderergl2/tr_ssr.o \
   $(B)/renderergl2/tr_surface.o \
@@ -1496,6 +1497,16 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowfill_vp.o \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
+  $(B)/renderergl2/glsl/fluid_common_fp.o \
+  $(B)/renderergl2/glsl/fluid_composite_fp.o \
+  $(B)/renderergl2/glsl/fluid_drop_fp.o \
+  $(B)/renderergl2/glsl/fluid_drop_vp.o \
+  $(B)/renderergl2/glsl/fluid_mist_fp.o \
+  $(B)/renderergl2/glsl/fluid_mist_vp.o \
+  $(B)/renderergl2/glsl/fluid_smooth_fp.o \
+  $(B)/renderergl2/glsl/fluid_stain_fp.o \
+  $(B)/renderergl2/glsl/fluid_wet_fp.o \
+  $(B)/renderergl2/glsl/fluid_wet_vp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
   $(B)/renderergl2/glsl/ssr_fp.o \
   $(B)/renderergl2/glsl/ssr_vp.o \
@@ -1945,6 +1956,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_drawtools.o \
   $(B)/$(BASEGAME)/cgame/cg_effects.o \
   $(B)/$(BASEGAME)/cgame/cg_gorestain.o \
+  $(B)/$(BASEGAME)/cgame/cg_gorefluid.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \

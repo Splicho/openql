@@ -141,6 +141,10 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
     if (!tr.registered) {
         return;
     }
+    if (ent->reType == RT_FLUID) {
+        R_FluidAddEntity(ent);
+        return;
+    }
     if (r_numentities >= MAX_REFENTITIES) {
         ri.Printf(PRINT_DEVELOPER, "RE_AddRefEntityToScene: Dropping refEntity, reached MAX_REFENTITIES\n");
         return;
@@ -348,6 +352,7 @@ void RE_RenderScene(const refdef_t* fd) {
 
     RE_BeginScene(fd);
 
+        R_FluidBeginScene(&tr.refdef);
     if (!(fd->rdflags & RDF_NOWORLDMODEL) && tr.refdef.num_dlights && r_dlightMode->integer >= 2) {
         R_RenderDlightCubemaps(fd);
     }
