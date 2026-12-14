@@ -3,7 +3,7 @@
 //
 // The floor is seen through the blood: absorbed by its thickness, so thin
 // rims are a translucent dark red that shows the stone and thick parts go
-// to deep maroon and near black; drying turns it browner and duller.  The
+// to deep maroon and near black; drying turns it darker, browner and duller.  The
 // blood's own colour is lit by the light grid and the dynamic lights at
 // the pixel, so in a dark room it is dark.  The thickness is also a height
 // over the surface: its slope bends the normal (a meniscus at the edge, a
@@ -104,8 +104,9 @@ void main()
 	Dlights(P + N0, N, V, rough, 0.0, diffuse, spec);
 
 	// the floor through the blood
-	// thin: a dark brownish red over the floor; thick: deep maroon to black
-	vec3 sigma = mix(vec3(2.8, 6.0, 6.4), vec3(3.2, 4.8, 5.2), dry);
+	// thin: a dark brownish red over the floor; thick: deep maroon to black;
+	// drying darkens it (it absorbs more, the red most), never pales it
+	vec3 sigma = mix(vec3(2.8, 6.0, 6.4), vec3(5.8, 7.2, 7.4), dry);
 	vec3 T = exp(-sigma * t);
 	vec3 base = texture(u_SceneColor, FullTex(uv)).rgb;
 	// the light that reaches this spot: what the surface around it shows,
@@ -113,7 +114,7 @@ void main()
 	// (the light grid alone misses the shadows of the lightmap)
 	vec3 around = 0.25 * (SceneAt(uv + fx * 6.0) + SceneAt(uv - fx * 6.0) + SceneAt(uv + fy * 6.0) + SceneAt(uv - fy * 6.0));
 	vec3 irradiance = around / 0.3;
-	vec3 albedo = mix(vec3(0.11, 0.016, 0.012), vec3(0.05, 0.022, 0.016), dry);
+	vec3 albedo = mix(vec3(0.11, 0.016, 0.012), vec3(0.045, 0.018, 0.014), dry);
 	vec3 color = base * T + albedo * irradiance * (1.0 - T);
 
 	// wet sheen: grazing reflections and soft highlights, not on the rim

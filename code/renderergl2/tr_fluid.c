@@ -24,9 +24,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // cg_gore, volumetric blood mist and wet stains.
 //
 // The cgame simulates the blood and sends what is on screen this frame as
-// RT_FLUID ref entities (tr_types.h); nothing of it is kept here.  Between
-// the opaque surfaces and the blended ones (like the missile smoke) the
-// back end:
+// RT_FLUID ref entities (tr_types.h); only the wet films of the stains are
+// kept here from frame to frame (the cgame sends the ones that changed, and
+// only those rows are uploaded).  Between the opaque surfaces and the
+// blended ones (like the missile smoke) the back end:
 //
 //   1. copies the scene colour and depth (refraction, reflections, and a
 //      depth that is safe to read while drawing into the scene),
@@ -47,11 +48,14 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 //   6. ray integrates the blood mist and the dye clouds in water: gaussian
 //      volumes, integrated analytically up to the scene depth (quality 2
 //      marches them through 3D noise), lit by the grid and dynamic lights.
+//      The noise is a tileable 3D texture made here, three octaves in three
+//      channels: one fetch where a hashed value noise took 24 hashes.
 //
 // cg_goreQuality (read here) 1: drops at half resolution, one smoothing
 // iteration; 2: full resolution, two wider iterations, screen space
 // reflections, noisy mist.  r_fluidCaps (read only) tells the cgame this
-// renderer takes RT_FLUID; other renderers never set it.
+// renderer takes RT_FLUID (1) and keeps the wet films (2); other renderers
+// never set it.
 
 #include <SDL3/SDL.h>
 
@@ -75,6 +79,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #endif
 #ifndef GL_TEXTURE_3D
 #define GL_TEXTURE_3D 0x806F
+#endif
+#ifndef GL_TEXTURE_WRAP_R
+#define GL_TEXTURE_WRAP_R 0x8072
 #endif
 #ifndef GL_TEXTURE_CUBE_MAP
 #define GL_TEXTURE_CUBE_MAP 0x8513
@@ -109,9 +116,11 @@ extern const char* fallbackShader_fluid_stain_fp;
 
 typedef void(APIENTRY* fluidUniform4fv_t)(GLint, GLsizei, const GLfloat*);
 typedef void(APIENTRY* fluidBlendEquation_t)(GLenum);
+typedef void(APIENTRY* fluidTexImage3D_t)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*);
 
 static fluidUniform4fv_t fUniform4fv;
 static fluidBlendEquation_t fBlendEquation;
+static fluidTexImage3D_t fTexImage3D;
 
 #ifndef GL_FUNC_ADD
 #define GL_FUNC_ADD 0x8006
@@ -128,12 +137,14 @@ static cvar_t* cg_goreQuality;
 #define FLUID_MAX_DROPS 2048
 #define FLUID_MAX_MIST 512
 #define FLUID_MAX_WET 2048
+#define FLUID_WET_GROUPS 32     // stain shapes (mask textures) at once
 #define FLUID_DROP_TEXELS 4
 #define FLUID_MIST_TEXELS 3
 #define FLUID_WET_TEXELS 5
 #define FLUID_MAX_DLIGHTS 16
 #define FLUID_TIMERS 4
 #define FLUID_PASSES 4
+#define FLUID_NOISE_SIZE 64     // the mist's noise texture, texels a side
 
 // texture units: 7 and up are private to the effects that use them
 enum {
@@ -147,7 +158,9 @@ enum {
     FTMU_GRID_DIR,
     FTMU_CUBE,
     FTMU_MASK,
-    FTMU_MIST
+    FTMU_MIST,
+    FTMU_NOISE,
+    FTMU_ORDER
 };
 
 enum {
@@ -162,6 +175,8 @@ enum {
     FU_CUBE,
     FU_MASK,
     FU_MIST,
+    FU_NOISE,
+    FU_ORDER,
     FU_MVP,
     FU_VIEWORIGIN,
     FU_VIEWFORWARD,
@@ -188,7 +203,7 @@ enum {
 
 static const char* fluidUniformNames[FU_COUNT] = {
     "u_Data", "u_SceneDepth", "u_SceneColor", "u_Fluid", "u_Thick", "u_GridAmbient", "u_GridDirected", "u_GridDir",
-    "u_Cube", "u_Mask", "u_Mist", "u_MVP", "u_ViewOrigin", "u_ViewForward", "u_ViewRight", "u_ViewUp", "u_ViewInfo",
+    "u_Cube", "u_Mask", "u_Mist", "u_Noise", "u_Order", "u_MVP", "u_ViewOrigin", "u_ViewForward", "u_ViewRight", "u_ViewUp", "u_ViewInfo",
     "u_Tan", "u_Rect", "u_SmallRect", "u_TexSize", "u_Dir", "u_First", "u_LightParams", "u_GridScale", "u_GridOffset",
     "u_NumDlights", "u_Dlights", "u_DlightColors", "u_CubeParams", "u_Params", "u_Clamp"};
 
@@ -203,9 +218,9 @@ typedef struct {
 } fluidTarget_t;
 
 typedef struct {
-    float data[FLUID_WET_TEXELS * 4];
     image_t* mask;
-} fluidWet_t;
+    int first, count;
+} fluidWetGroup_t;
 
 enum {
     FP_DROP_DEPTH,
@@ -225,10 +240,27 @@ enum {
 
 static struct {
     // front end: what the cgame added for the scene being built
-    int numDrops, numMist, numWet;
+    int numDrops, numMist;
     float drops[FLUID_MAX_DROPS * FLUID_DROP_TEXELS * 4];
     float mist[FLUID_MAX_MIST * FLUID_MIST_TEXELS * 4];
-    fluidWet_t wet[FLUID_MAX_WET];
+    qboolean wetScene;  // the cgame asked for the wet films in this scene
+
+    // the wet films, kept from frame to frame in the cgame's slots: a row
+    // of FLUID_WET_TEXELS texels each, its shape (NULL: free) and how far
+    // its quad reaches from its centre
+    float wetRows[FLUID_MAX_WET * FLUID_WET_TEXELS * 4];
+    image_t* wetMask[FLUID_MAX_WET];
+    float wetReach[FLUID_MAX_WET], wetBox[FLUID_MAX_WET];
+    int numWetLive;
+    // rows changed since the last upload (wetDirtyMax < wetDirtyMin: none),
+    // and whether a film came, went or changed shape
+    byte wetDirty[FLUID_MAX_WET];
+    int wetDirtyMin, wetDirtyMax;
+    qboolean wetOrderDirty, wetUploadAll;
+    // the live films grouped by shape: one draw a shape
+    float wetOrder[FLUID_MAX_WET];
+    int wetOrderCount, numWetGroups;
+    fluidWetGroup_t wetGroups[FLUID_WET_GROUPS];
 
     // back end: the last world scene's
     qboolean framePending;
@@ -236,14 +268,14 @@ static struct {
     int frameDrops, frameMist, frameWet;
     float frameDropData[FLUID_MAX_DROPS * FLUID_DROP_TEXELS * 4];
     float frameMistData[FLUID_MAX_MIST * FLUID_MIST_TEXELS * 4];
-    fluidWet_t frameWetData[FLUID_MAX_WET];
-    float frameWetPacked[FLUID_MAX_WET * FLUID_WET_TEXELS * 4];
     vec3_t frameCenter;   // where the blood is, for the cube map
+    qboolean frameCenterWet;  // stains only: theirs, those in view
 
     qboolean glTried, glFailed;
     fluidProgram_t programs[FP_COUNT];
     GLuint vao;
-    GLuint dropTex, mistTex, wetTex;
+    GLuint dropTex, mistTex, wetTex, wetOrderTex;
+    GLuint noiseTex;
 
     // full resolution copies of the scene
     int copyWidth, copyHeight;
@@ -268,7 +300,16 @@ static struct {
     qboolean timerRunning;
     double statSum, statMax, statPass[FLUID_PASSES];
     int statFrames, statLast, statDrops, statMist, statWet;
+    // and the CPU time the stains take here a frame (front and back end),
+    // the stain rows uploaded
+    double statCpuUs, statCpuSum, statCpuMax;
+    int statRows, statRowsSum, statFrames2, statLast2;
 } fluid;
+
+/* r_fluidStats: microseconds of CPU, for the stains' own time here */
+static double Fluid_Us(void) {
+    return r_fluidStats && r_fluidStats->integer ? (double)SDL_GetPerformanceCounter() * 1.0e6 / (double)SDL_GetPerformanceFrequency() : 0.0;
+}
 
 /*
 =============================================================================
@@ -282,9 +323,9 @@ void R_FluidInit(void) {
     qboolean ok;
 
     r_fluidCaps = ri.Cvar_Get("r_fluidCaps", "0", CVAR_ROM);
-    ri.Cvar_SetDescription(r_fluidCaps, "1 when this renderer draws liquid gore (cg_goreQuality 1 and 2): screen space fluid blood, volumetric blood mist and wet stains. Read only.");
+    ri.Cvar_SetDescription(r_fluidCaps, "Not 0 when this renderer draws liquid gore (cg_goreQuality 1 and 2): screen space fluid blood, volumetric blood mist and wet stains; 2 is set when it keeps the wet stains from frame to frame (the cgame sends what changed). Read only.");
     r_fluidStats = ri.Cvar_Get("r_fluidStats", "0", CVAR_TEMP);
-    ri.Cvar_SetDescription(r_fluidStats, "1: print the GPU time of the liquid gore passes (cg_goreQuality) once a second, 2: also every frame.");
+    ri.Cvar_SetDescription(r_fluidStats, "1: print the GPU time of the liquid gore passes (cg_goreQuality) and the CPU time the stains take in the renderer once a second, 2: also every frame.");
     r_fluidSkip = ri.Cvar_Get("r_fluidSkip", "0", CVAR_TEMP);
     ri.Cvar_SetDescription(r_fluidSkip, "Debugging the liquid gore: leave out the stains (1), the drops (2), the mist (4), or a sum of them.");
     cg_goreQuality = ri.Cvar_Get("cg_goreQuality", "1", CVAR_ARCHIVE);
@@ -293,10 +334,11 @@ void R_FluidInit(void) {
 
     fUniform4fv = (fluidUniform4fv_t)SDL_GL_GetProcAddress("glUniform4fv");
     fBlendEquation = (fluidBlendEquation_t)SDL_GL_GetProcAddress("glBlendEquation");
+    fTexImage3D = (fluidTexImage3D_t)SDL_GL_GetProcAddress("glTexImage3D");
 
     ok = glRefConfig.framebufferObject && glRefConfig.framebufferBlit && qglesMajorVersion == 0 &&
-         QGL_VERSION_ATLEAST(3, 2) && r_postProcess->integer && fUniform4fv && fBlendEquation;
-    ri.Cvar_Set("r_fluidCaps", ok ? "1" : "0");
+         QGL_VERSION_ATLEAST(3, 2) && r_postProcess->integer && fUniform4fv && fBlendEquation && fTexImage3D;
+    ri.Cvar_Set("r_fluidCaps", ok ? "3" : "0");
 }
 
 static void Fluid_DeleteTarget(fluidTarget_t* t) {
@@ -353,6 +395,10 @@ void R_FluidShutdown(void) {
             qglDeleteTextures(1, &fluid.mistTex);
         if (fluid.wetTex)
             qglDeleteTextures(1, &fluid.wetTex);
+        if (fluid.wetOrderTex)
+            qglDeleteTextures(1, &fluid.wetOrderTex);
+        if (fluid.noiseTex)
+            qglDeleteTextures(1, &fluid.noiseTex);
         Fluid_DeleteTargets();
         if (fluid.timer[0][0])
             qglDeleteQueries(FLUID_TIMERS * FLUID_PASSES, &fluid.timer[0][0]);
@@ -450,6 +496,8 @@ static qboolean Fluid_Link(fluidProgram_t* p, const char* name, const char* defi
     if (p->loc[FU_CUBE] >= 0) qglUniform1i(p->loc[FU_CUBE], FTMU_CUBE);
     if (p->loc[FU_MASK] >= 0) qglUniform1i(p->loc[FU_MASK], FTMU_MASK);
     if (p->loc[FU_MIST] >= 0) qglUniform1i(p->loc[FU_MIST], FTMU_MIST);
+    if (p->loc[FU_NOISE] >= 0) qglUniform1i(p->loc[FU_NOISE], FTMU_NOISE);
+    if (p->loc[FU_ORDER] >= 0) qglUniform1i(p->loc[FU_ORDER], FTMU_ORDER);
     return qtrue;
 }
 
@@ -466,6 +514,79 @@ static void Fluid_Vec3(const fluidProgram_t* p, int u, const vec3_t v) {
 static void Fluid_Int(const fluidProgram_t* p, int u, int v) {
     if (p->loc[u] >= 0)
         qglUniform1i(p->loc[u], v);
+}
+
+static unsigned int Fluid_Hash(int x, int y, int z, int c) {
+    unsigned int h = (unsigned int)x * 0x8DA6B343u ^ (unsigned int)y * 0xD8163841u ^ (unsigned int)z * 0xCB1AB31Fu ^
+                     (unsigned int)(c + 1) * 0x9E3779B1u;
+
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    h *= 0x297A2D39u;
+    h ^= h >> 15;
+    return h;
+}
+
+/*
+The mist's noise: value noise like the hashed one it replaces (random values
+on a lattice, smoothstep between them), tileable, an octave in each of r, g
+and b with 16, 32 and 64 lattice cells across the tile (4, 2 and 1 texels a
+cell; trilinear filtering does the rest). The shader reads all three at once.
+*/
+static GLuint Fluid_NoiseTexture(void) {
+    const int n = FLUID_NOISE_SIZE;
+    byte* data = ri.Hunk_AllocateTempMemory(n * n * n * 4);
+    GLuint tex;
+    int c, x, y, z;
+
+    for (c = 0; c < 3; c++) {
+        int cell = 4 >> c, period = n / cell;
+
+        for (z = 0; z < n; z++) {
+            for (y = 0; y < n; y++) {
+                for (x = 0; x < n; x++) {
+                    int p[3] = {x, y, z}, i0[3], i1[3], k;
+                    float f[3], v = 0.0f;
+
+                    for (k = 0; k < 3; k++) {
+                        i0[k] = p[k] / cell;
+                        i1[k] = (i0[k] + 1) % period;
+                        f[k] = (float)(p[k] % cell) / cell;
+                        f[k] = f[k] * f[k] * (3.0f - 2.0f * f[k]);
+                    }
+                    for (k = 0; k < 8; k++) {
+                        float w = ((k & 1) ? f[0] : 1.0f - f[0]) * ((k & 2) ? f[1] : 1.0f - f[1]) *
+                                  ((k & 4) ? f[2] : 1.0f - f[2]);
+
+                        if (w > 0.0f)
+                            v += w * (Fluid_Hash((k & 1) ? i1[0] : i0[0], (k & 2) ? i1[1] : i0[1], (k & 4) ? i1[2] : i0[2], c) & 0xFFFF) /
+                                 65535.0f;
+                    }
+                    data[((z * n + y) * n + x) * 4 + c] = (byte)(v * 255.0f + 0.5f);
+                }
+            }
+        }
+    }
+    for (x = 0; x < n * n * n; x++)
+        data[x * 4 + 3] = 255;
+
+    qglGenTextures(1, &tex);
+    Fluid_Bind(FTMU_NOISE, GL_TEXTURE_3D, tex);
+    qglTextureParameteriEXT(tex, GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    qglTextureParameteriEXT(tex, GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    qglTextureParameteriEXT(tex, GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    qglTextureParameteriEXT(tex, GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    qglTextureParameteriEXT(tex, GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+    // no DSA form of glTexImage3D in the loader: the unit's binding takes it
+    // (as Smoke_Upload3D), and with real DSA the active unit goes back to 0
+    if (glRefConfig.directStateAccess)
+        qglActiveTexture(GL_TEXTURE0 + FTMU_NOISE);
+    fTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, n, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    if (glRefConfig.directStateAccess)
+        qglActiveTexture(GL_TEXTURE0);
+    ri.Hunk_FreeTempMemory(data);
+    return tex;
 }
 
 static qboolean Fluid_InitGL(void) {
@@ -513,6 +634,11 @@ static qboolean Fluid_InitGL(void) {
     qglTextureImage2DEXT(fluid.mistTex, GL_TEXTURE_2D, 0, GL_RGBA32F, FLUID_MIST_TEXELS, FLUID_MAX_MIST, 0, GL_RGBA, GL_FLOAT, NULL);
     fluid.wetTex = Fluid_NewTexture(GL_NEAREST);
     qglTextureImage2DEXT(fluid.wetTex, GL_TEXTURE_2D, 0, GL_RGBA32F, FLUID_WET_TEXELS, FLUID_MAX_WET, 0, GL_RGBA, GL_FLOAT, NULL);
+    fluid.wetOrderTex = Fluid_NewTexture(GL_NEAREST);
+    qglTextureImage2DEXT(fluid.wetOrderTex, GL_TEXTURE_2D, 0, GL_R32F, FLUID_MAX_WET, 1, 0, GL_RED, GL_FLOAT, NULL);
+    // the films kept so far go up whole into the new texture
+    fluid.wetUploadAll = fluid.wetOrderDirty = qtrue;
+    fluid.noiseTex = Fluid_NoiseTexture();
 
     {
         // a driver can have the entry point and still count nothing (Apple's
@@ -678,21 +804,35 @@ void R_FluidAddEntity(const refEntity_t* ent) {
         d[10] = ent->shaderTime;
         d[11] = 0.0f;
     } else if (ent->frame == FLUID_WET) {
-        fluidWet_t* w;
-        shader_t* sh;
+        double t0 = Fluid_Us();
+        int slot = ent->skinNum;
         image_t* mask = NULL;
         float* d;
 
-        if (fluid.numWet >= FLUID_MAX_WET || !ent->customShader)
+        if (slot < 0 || slot >= FLUID_MAX_WET)
             return;
-        sh = R_GetShaderByHandle(ent->customShader);
-        if (sh && sh->stages[0] && sh->stages[0]->bundle[0].image[0])
-            mask = sh->stages[0]->bundle[0].image[0];
-        if (!mask)
+        if (ent->customShader && ent->shaderRGBA[0]) {
+            shader_t* sh = R_GetShaderByHandle(ent->customShader);
+
+            if (sh && sh->stages[0] && sh->stages[0]->bundle[0].image[0])
+                mask = sh->stages[0]->bundle[0].image[0];
+        }
+        if (!mask) {
+            // thickness 0 (or no shape): the film is gone
+            if (fluid.wetMask[slot]) {
+                fluid.wetMask[slot] = NULL;
+                fluid.numWetLive--;
+                fluid.wetOrderDirty = qtrue;
+            }
             return;
-        w = &fluid.wet[fluid.numWet++];
-        w->mask = mask;
-        d = w->data;
+        }
+        if (!fluid.wetMask[slot])
+            fluid.numWetLive++;
+        if (fluid.wetMask[slot] != mask) {
+            fluid.wetMask[slot] = mask;
+            fluid.wetOrderDirty = qtrue;
+        }
+        d = fluid.wetRows + slot * FLUID_WET_TEXELS * 4;
         VectorCopy(ent->origin, d);
         d[3] = Fluid_Byte(ent->shaderRGBA[1]);
         VectorCopy(ent->axis[1], d + 4);
@@ -705,43 +845,57 @@ void R_FluidAddEntity(const refEntity_t* ent) {
         d[17] = ent->shaderTexCoord[1];
         // thickness, up to 2
         d[18] = Fluid_Byte(ent->shaderRGBA[0]) * 2.0f;
-        // runs: 1 + how far they have drained (0..1), else 0
+        // runs: 1 + how far they have drained (0..1), wall splats -(1 + it), else 0
         d[19] = ent->width;
+        // the quad on screen, and the box its shading points lie in (along
+        // the projection axis too)
+        fluid.wetReach[slot] = sqrtf(DotProduct(d + 4, d + 4) + DotProduct(d + 8, d + 8)) + 3.0f;
+        fluid.wetBox[slot] = sqrtf(DotProduct(d + 4, d + 4) + DotProduct(d + 8, d + 8) + DotProduct(d + 12, d + 12));
+        if (!fluid.wetDirty[slot]) {
+            fluid.wetDirty[slot] = 1;
+            if (fluid.wetDirtyMax < fluid.wetDirtyMin) {
+                fluid.wetDirtyMin = fluid.wetDirtyMax = slot;
+            } else {
+                fluid.wetDirtyMin = MIN(fluid.wetDirtyMin, slot);
+                fluid.wetDirtyMax = MAX(fluid.wetDirtyMax, slot);
+            }
+        }
+        if (t0 > 0.0)
+            fluid.statCpuUs += Fluid_Us() - t0;
+    } else if (ent->frame == FLUID_WET_SCENE) {
+        if (ent->oldframe) {
+            // the cgame starts over (a seek, a new map, gore turned back on)
+            Com_Memset(fluid.wetMask, 0, sizeof(fluid.wetMask));
+            Com_Memset(fluid.wetDirty, 0, sizeof(fluid.wetDirty));
+            fluid.numWetLive = 0;
+            fluid.wetDirtyMin = 1;
+            fluid.wetDirtyMax = 0;
+            fluid.wetOrderDirty = qtrue;
+        }
+        fluid.wetScene = qtrue;
     }
-}
-
-static int Fluid_CompareWet(const void* a, const void* b) {
-    const fluidWet_t* x = a;
-    const fluidWet_t* y = b;
-
-    if (x->mask == y->mask)
-        return 0;
-    return x->mask < y->mask ? -1 : 1;
 }
 
 /* Hands this scene's blood to the back end (world views only). */
 void R_FluidBeginScene(const trRefdef_t* refdef) {
-    int i;
+    int i, numWet;
+    double t0 = Fluid_Us();
 
-    (void)refdef;
     fluid.framePending = qfalse;
-    if (!r_fluidCaps || !r_fluidCaps->integer || (!fluid.numDrops && !fluid.numMist && !fluid.numWet)) {
-        fluid.numDrops = fluid.numMist = fluid.numWet = 0;
+    // the kept wet films, when the cgame asked for them in this scene
+    numWet = fluid.wetScene ? fluid.numWetLive : 0;
+    fluid.wetScene = qfalse;
+    if (!r_fluidCaps || !r_fluidCaps->integer || (!fluid.numDrops && !fluid.numMist && !numWet)) {
+        fluid.numDrops = fluid.numMist = 0;
         return;
     }
 
     fluid.frameQuality = cg_goreQuality ? (cg_goreQuality->integer >= 2 ? 2 : 1) : 1;
     fluid.frameDrops = fluid.numDrops;
     fluid.frameMist = fluid.numMist;
-    fluid.frameWet = fluid.numWet;
+    fluid.frameWet = numWet;
     Com_Memcpy(fluid.frameDropData, fluid.drops, sizeof(float) * FLUID_DROP_TEXELS * 4 * fluid.numDrops);
     Com_Memcpy(fluid.frameMistData, fluid.mist, sizeof(float) * FLUID_MIST_TEXELS * 4 * fluid.numMist);
-
-    // wet films grouped by their shape texture: one draw per texture
-    Com_Memcpy(fluid.frameWetData, fluid.wet, sizeof(fluidWet_t) * fluid.numWet);
-    qsort(fluid.frameWetData, fluid.numWet, sizeof(fluidWet_t), Fluid_CompareWet);
-    for (i = 0; i < fluid.numWet; i++)
-        Com_Memcpy(fluid.frameWetPacked + i * FLUID_WET_TEXELS * 4, fluid.frameWetData[i].data, sizeof(float) * FLUID_WET_TEXELS * 4);
 
     // the blood's centre picks the cube map it reflects
     VectorClear(fluid.frameCenter);
@@ -749,16 +903,17 @@ void R_FluidBeginScene(const trRefdef_t* refdef) {
         for (i = 0; i < fluid.numDrops; i++)
             VectorAdd(fluid.frameCenter, fluid.drops + i * FLUID_DROP_TEXELS * 4, fluid.frameCenter);
         VectorScale(fluid.frameCenter, 1.0f / fluid.numDrops, fluid.frameCenter);
-    } else if (fluid.numWet) {
-        for (i = 0; i < fluid.numWet; i++)
-            VectorAdd(fluid.frameCenter, fluid.wet[i].data, fluid.frameCenter);
-        VectorScale(fluid.frameCenter, 1.0f / fluid.numWet, fluid.frameCenter);
     } else {
+        // stains only: the centre of those in view (Fluid_WetPass), when any
+        VectorCopy(refdef->vieworg, fluid.frameCenter);
         VectorCopy(refdef->vieworg, fluid.frameCenter);
     }
 
-    fluid.numDrops = fluid.numMist = fluid.numWet = 0;
+    fluid.frameCenterWet = !fluid.numDrops && numWet;
+    fluid.numDrops = fluid.numMist = 0;
     fluid.framePending = qtrue;
+    if (t0 > 0.0)
+        fluid.statCpuUs += Fluid_Us() - t0;
 }
 
 /*
@@ -848,6 +1003,182 @@ static qboolean Fluid_RectBox(const fluidRect_t* r, const ivec4_t box, int margi
     return out[2] > 0 && out[3] > 0;
 }
 
+/*
+One of the three passes (stains, drops, mist) as it will draw this frame:
+its pixels and the world box its shading points lie in (for the lights).
+Worked out before anything is copied: nothing on screen, nothing to do.
+*/
+typedef struct {
+    qboolean on;
+    ivec4_t r;
+    vec3_t mins, maxs;
+} fluidPass_t;
+
+static void Fluid_PassBounds(fluidPass_t* pass, const vec3_t c, float r, float pad) {
+    int j;
+
+    for (j = 0; j < 3; j++) {
+        pass->mins[j] = MIN(pass->mins[j], c[j] - r - pad);
+        pass->maxs[j] = MAX(pass->maxs[j], c[j] + r + pad);
+    }
+}
+
+static void Fluid_PassClear(fluidPass_t* pass, fluidRect_t* rect) {
+    Fluid_RectClear(rect);
+    pass->on = qfalse;
+    VectorSet(pass->mins, 1e30f, 1e30f, 1e30f);
+    VectorSet(pass->maxs, -1e30f, -1e30f, -1e30f);
+}
+
+/*
+The kept wet films before they draw: the live ones grouped by shape when
+films came, went or changed shape, and the rows that changed uploaded (in
+runs, small gaps between them sent along).
+*/
+static void Fluid_WetSync(void) {
+    int i, j, n, run;
+    double t0 = Fluid_Us();
+
+    if (fluid.wetOrderDirty) {
+        int count[FLUID_WET_GROUPS];
+
+        // the shapes (a dozen or so), then a counting sort of the slots
+        fluid.numWetGroups = 0;
+        for (i = 0; i < FLUID_MAX_WET; i++) {
+            image_t* mask = fluid.wetMask[i];
+
+            if (!mask)
+                continue;
+            for (j = 0; j < fluid.numWetGroups && fluid.wetGroups[j].mask != mask; j++)
+                ;
+            if (j == fluid.numWetGroups) {
+                if (j == FLUID_WET_GROUPS)
+                    continue;  // never with the stain shapes there are
+                fluid.wetGroups[j].mask = mask;
+                fluid.wetGroups[j].count = 0;
+                fluid.numWetGroups++;
+            }
+            fluid.wetGroups[j].count++;
+        }
+        for (j = 0, n = 0; j < fluid.numWetGroups; j++) {
+            fluid.wetGroups[j].first = n;
+            count[j] = 0;
+            n += fluid.wetGroups[j].count;
+        }
+        for (i = 0; i < FLUID_MAX_WET; i++) {
+            if (!fluid.wetMask[i])
+                continue;
+            for (j = 0; j < fluid.numWetGroups && fluid.wetGroups[j].mask != fluid.wetMask[i]; j++)
+                ;
+            if (j < fluid.numWetGroups)
+                fluid.wetOrder[fluid.wetGroups[j].first + count[j]++] = (float)i;
+        }
+        fluid.wetOrderCount = n;
+        if (n)
+            qglTextureSubImage2DEXT(fluid.wetOrderTex, GL_TEXTURE_2D, 0, 0, 0, n, 1, GL_RED, GL_FLOAT, fluid.wetOrder);
+        fluid.wetOrderDirty = qfalse;
+    }
+
+    if (fluid.wetUploadAll) {
+        qglTextureSubImage2DEXT(fluid.wetTex, GL_TEXTURE_2D, 0, 0, 0, FLUID_WET_TEXELS, FLUID_MAX_WET, GL_RGBA, GL_FLOAT,
+                                fluid.wetRows);
+        if (r_fluidStats->integer)
+            fluid.statRows += FLUID_MAX_WET;
+        fluid.wetUploadAll = qfalse;
+    } else {
+        for (i = fluid.wetDirtyMin; i <= fluid.wetDirtyMax; i = j) {
+            if (!fluid.wetDirty[i]) {
+                j = i + 1;
+                continue;
+            }
+            // a run of dirty rows, with clean gaps of up to 8 rows in it
+            for (j = i + 1, run = i + 1; j <= fluid.wetDirtyMax && j - run <= 8; j++) {
+                if (fluid.wetDirty[j])
+                    run = j + 1;
+            }
+            j = run;
+            qglTextureSubImage2DEXT(fluid.wetTex, GL_TEXTURE_2D, 0, 0, i, FLUID_WET_TEXELS, j - i, GL_RGBA, GL_FLOAT,
+                                    fluid.wetRows + i * FLUID_WET_TEXELS * 4);
+            if (r_fluidStats->integer)
+                fluid.statRows += j - i;
+        }
+    }
+    if (fluid.wetDirtyMax >= fluid.wetDirtyMin)
+        Com_Memset(fluid.wetDirty + fluid.wetDirtyMin, 0, fluid.wetDirtyMax - fluid.wetDirtyMin + 1);
+    fluid.wetDirtyMin = 1;
+    fluid.wetDirtyMax = 0;
+    if (t0 > 0.0)
+        fluid.statCpuUs += Fluid_Us() - t0;
+}
+
+static void Fluid_WetPass(const ivec4_t box, const mat4_t mvp, fluidPass_t* pass) {
+    fluidRect_t rect;
+    vec3_t center;
+    int i, j, k, inView = 0;
+
+    Fluid_PassClear(pass, &rect);
+    if (!fluid.frameWet || (r_fluidSkip->integer & 1))
+        return;
+    Fluid_WetSync();
+    VectorClear(center);
+    for (k = 0; k < fluid.wetOrderCount; k++) {
+        const float* d;
+
+        i = (int)fluid.wetOrder[k];
+        d = fluid.wetRows + i * FLUID_WET_TEXELS * 4;
+        // none out of the view (the cgame sends them all)
+        for (j = 0; j < 4; j++) {
+            const cplane_t* f = &backEnd.viewParms.frustum[j];
+
+            if (DotProduct(d, f->normal) - f->dist < -fluid.wetReach[i])
+                break;
+        }
+        if (j < 4)
+            continue;
+        Fluid_RectAdd(&rect, mvp, d, fluid.wetReach[i]);
+        // the floor it lies on: also along its projection axis
+        Fluid_PassBounds(pass, d, fluid.wetBox[i], 8.0f);
+        VectorAdd(center, d, center);
+        inView++;
+    }
+    if (fluid.frameCenterWet && inView)
+        VectorScale(center, 1.0f / inView, fluid.frameCenter);
+    pass->on = inView && Fluid_RectBox(&rect, box, 4, pass->r);
+}
+
+static void Fluid_DropsPass(const ivec4_t box, const mat4_t mvp, fluidPass_t* pass) {
+    fluidRect_t rect;
+    int i;
+
+    Fluid_PassClear(pass, &rect);
+    if (!fluid.frameDrops || (r_fluidSkip->integer & 2))
+        return;
+    for (i = 0; i < fluid.frameDrops; i++) {
+        const float* v = fluid.frameDropData + i * FLUID_DROP_TEXELS * 4;
+        float r = v[3] * v[7] * 1.6f / sqrtf(v[11]) + 4.0f;
+
+        Fluid_RectAdd(&rect, mvp, v, r);
+        Fluid_PassBounds(pass, v, r, 16.0f);
+    }
+    // the smoothing reaches some pixels around the drops
+    pass->on = Fluid_RectBox(&rect, box, 24, pass->r);
+}
+
+static void Fluid_MistPass(const ivec4_t box, const mat4_t mvp, fluidPass_t* pass) {
+    fluidRect_t rect;
+    int i;
+
+    Fluid_PassClear(pass, &rect);
+    if (!fluid.frameMist || (r_fluidSkip->integer & 4))
+        return;
+    for (i = 0; i < fluid.frameMist; i++) {
+        const float* v = fluid.frameMistData + i * FLUID_MIST_TEXELS * 4;
+        Fluid_RectAdd(&rect, mvp, v, v[3]);
+        Fluid_PassBounds(pass, v, v[3], 8.0f);
+    }
+    pass->on = Fluid_RectBox(&rect, box, 4, pass->r);
+}
+
 static void Fluid_Scissor(const ivec4_t r, int divisor) {
     qglScissor(r[0] / divisor, r[1] / divisor, r[2] / divisor + 2, r[3] / divisor + 2);
 }
@@ -873,7 +1204,7 @@ static void Fluid_View(const fluidProgram_t* p, const ivec4_t box, const mat4_t 
     Fluid_Vec4(p, FU_TEXSIZE, 1.0f / fluid.copyWidth, 1.0f / fluid.copyHeight, 1.0f / fluid.smallWidth, 1.0f / fluid.smallHeight);
 }
 
-static void Fluid_Light(const fluidProgram_t* p) {
+static void Fluid_Light(const fluidProgram_t* p, const fluidPass_t* pass) {
     GLuint grid[3];
     vec3_t scale, offset;
     vec4_t dl[FLUID_MAX_DLIGHTS], dc[FLUID_MAX_DLIGHTS];
@@ -892,6 +1223,17 @@ static void Fluid_Light(const fluidProgram_t* p) {
 
     for (i = 0; i < backEnd.refdef.num_dlights && n < FLUID_MAX_DLIGHTS; i++) {
         const dlight_t* d = &backEnd.refdef.dlights[i];
+        float dist2 = 0.0f, reach = d->radius * 1.1f + 1.0f;  // Dlights(): nothing past 1.1 r
+        int j;
+
+        // only the lights that reach this pass's blood (as Smoke_SetDlights)
+        for (j = 0; j < 3; j++) {
+            float e = d->origin[j] < pass->mins[j] ? pass->mins[j] - d->origin[j]
+                      : d->origin[j] > pass->maxs[j] ? d->origin[j] - pass->maxs[j] : 0.0f;
+            dist2 += e * e;
+        }
+        if (dist2 >= reach * reach)
+            continue;
         VectorCopy(d->origin, dl[n]);
         dl[n][3] = d->radius;
         VectorCopy(d->color, dc[n]);
@@ -926,28 +1268,18 @@ stain layer (deferred decals over the depth copy) keeping the largest of
 each, so overlapping stains are one pool with one outline and no steps
 where one lies over another; then one pass shades the layer over the scene.
 */
-static void Fluid_DrawWet(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
+static void Fluid_DrawWet(FBO_t* fbo, const ivec4_t box, const mat4_t mvp, const fluidPass_t* pass) {
     const fluidProgram_t* p = &fluid.programs[FP_WET];
-    fluidRect_t rect;
-    ivec4_t r;
-    int i, first;
+    const int* r = pass->r;
+    int i;
 
-    if (!fluid.frameWet)
+    if (!pass->on)
         return;
-    Fluid_RectClear(&rect);
-    for (i = 0; i < fluid.frameWet; i++) {
-        const float* d = fluid.frameWetData[i].data;
-        Fluid_RectAdd(&rect, mvp, d, sqrtf(DotProduct(d + 4, d + 4) + DotProduct(d + 8, d + 8)) + 3.0f);
-    }
-    if (!Fluid_RectBox(&rect, box, 4, r))
-        return;
-
-    qglTextureSubImage2DEXT(fluid.wetTex, GL_TEXTURE_2D, 0, 0, 0, FLUID_WET_TEXELS, fluid.frameWet, GL_RGBA, GL_FLOAT,
-                            fluid.frameWetPacked);
 
     GL_UseProgram(p->program);
     Fluid_View(p, box, mvp);
     Fluid_Bind(FTMU_DATA, GL_TEXTURE_2D, fluid.wetTex);
+    Fluid_Bind(FTMU_ORDER, GL_TEXTURE_2D, fluid.wetOrderTex);
     Fluid_Bind(FTMU_DEPTH, GL_TEXTURE_2D, fluid.copyDepth);
 
     FBO_Bind(&fluid.stain.fbo);
@@ -961,14 +1293,11 @@ static void Fluid_DrawWet(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
 
     R_BindNullVao();
     qglBindVertexArray(fluid.vao);
-    for (first = 0; first < fluid.frameWet; first = i) {
-        image_t* mask = fluid.frameWetData[first].mask;
-
-        for (i = first + 1; i < fluid.frameWet && fluid.frameWetData[i].mask == mask; i++)
-            ;
-        Fluid_Bind(FTMU_MASK, GL_TEXTURE_2D, mask->texnum);
-        Fluid_Int(p, FU_FIRST, first);
-        qglDrawArrays(GL_TRIANGLES, 0, (i - first) * 6);
+    // one draw a shape; the vertex shader finds each film's slot in the order
+    for (i = 0; i < fluid.numWetGroups; i++) {
+        Fluid_Bind(FTMU_MASK, GL_TEXTURE_2D, fluid.wetGroups[i].mask->texnum);
+        Fluid_Int(p, FU_FIRST, fluid.wetGroups[i].first);
+        qglDrawArrays(GL_TRIANGLES, 0, fluid.wetGroups[i].count * 6);
     }
     qglBindVertexArray(0);
     fBlendEquation(GL_FUNC_ADD);
@@ -977,7 +1306,7 @@ static void Fluid_DrawWet(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
     p = &fluid.programs[FP_STAIN];
     GL_UseProgram(p->program);
     Fluid_View(p, box, mvp);
-    Fluid_Light(p);
+    Fluid_Light(p, pass);
     Fluid_Bind(FTMU_THICK, GL_TEXTURE_2D, fluid.stain.tex);
     Fluid_Bind(FTMU_DEPTH, GL_TEXTURE_2D, fluid.copyDepth);
     Fluid_Bind(FTMU_SCENE, GL_TEXTURE_2D, fluid.copyColor);
@@ -990,22 +1319,12 @@ static void Fluid_DrawWet(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
     Fluid_Draw(3);
 }
 
-static void Fluid_DrawDrops(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
+static void Fluid_DrawDrops(FBO_t* fbo, const ivec4_t box, const mat4_t mvp, const fluidPass_t* drops) {
     const fluidProgram_t* p;
-    fluidRect_t rect;
-    ivec4_t r;
-    int i, d = fluid.divisor, src, iterations, pass;
+    const int* r = drops->r;
+    int d = fluid.divisor, src, iterations, pass;
 
-    if (!fluid.frameDrops)
-        return;
-
-    Fluid_RectClear(&rect);
-    for (i = 0; i < fluid.frameDrops; i++) {
-        const float* v = fluid.frameDropData + i * FLUID_DROP_TEXELS * 4;
-        Fluid_RectAdd(&rect, mvp, v, v[3] * v[7] * 1.6f / sqrtf(v[11]) + 4.0f);
-    }
-    // the smoothing reaches some pixels around the drops
-    if (!Fluid_RectBox(&rect, box, 24, r))
+    if (!drops->on)
         return;
 
     qglTextureSubImage2DEXT(fluid.dropTex, GL_TEXTURE_2D, 0, 0, 0, FLUID_DROP_TEXELS, fluid.frameDrops, GL_RGBA, GL_FLOAT,
@@ -1070,7 +1389,7 @@ static void Fluid_DrawDrops(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
     p = &fluid.programs[fluid.frameQuality >= 2 ? FP_COMPOSITE2 : FP_COMPOSITE1];
     GL_UseProgram(p->program);
     Fluid_View(p, box, mvp);
-    Fluid_Light(p);
+    Fluid_Light(p, drops);
     Fluid_Bind(FTMU_FLUID, GL_TEXTURE_2D, fluid.smooth[src].tex);
     Fluid_Bind(FTMU_DEPTH, GL_TEXTURE_2D, fluid.copyDepth);
     Fluid_Bind(FTMU_SCENE, GL_TEXTURE_2D, fluid.copyColor);
@@ -1091,21 +1410,12 @@ static void Fluid_DrawDrops(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
     qglColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 }
 
-static void Fluid_DrawMist(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
+static void Fluid_DrawMist(FBO_t* fbo, const ivec4_t box, const mat4_t mvp, const fluidPass_t* pass) {
     const fluidProgram_t* p;
-    fluidRect_t rect;
-    ivec4_t r;
-    int i;
+    const int* r = pass->r;
     const int d = 2;
 
-    if (!fluid.frameMist)
-        return;
-    Fluid_RectClear(&rect);
-    for (i = 0; i < fluid.frameMist; i++) {
-        const float* v = fluid.frameMistData + i * FLUID_MIST_TEXELS * 4;
-        Fluid_RectAdd(&rect, mvp, v, v[3]);
-    }
-    if (!Fluid_RectBox(&rect, box, 4, r))
+    if (!pass->on)
         return;
 
     qglTextureSubImage2DEXT(fluid.mistTex, GL_TEXTURE_2D, 0, 0, 0, FLUID_MIST_TEXELS, fluid.frameMist, GL_RGBA, GL_FLOAT,
@@ -1117,9 +1427,10 @@ static void Fluid_DrawMist(FBO_t* fbo, const ivec4_t box, const mat4_t mvp) {
     // the mist target is half resolution whatever the drops use
     Fluid_Vec4(p, FU_SMALLRECT, box[0] / d, box[1] / d, MAX(1, box[2] / d), MAX(1, box[3] / d));
     Fluid_Vec4(p, FU_TEXSIZE, 1.0f / fluid.copyWidth, 1.0f / fluid.copyHeight, 1.0f / fluid.mistWidth, 1.0f / fluid.mistHeight);
-    Fluid_Light(p);
+    Fluid_Light(p, pass);
     Fluid_Bind(FTMU_DATA, GL_TEXTURE_2D, fluid.mistTex);
     Fluid_Bind(FTMU_DEPTH, GL_TEXTURE_2D, fluid.copyDepth);
+    Fluid_Bind(FTMU_NOISE, GL_TEXTURE_3D, fluid.noiseTex);
     FBO_Bind(&fluid.mistTarget.fbo);
     qglViewport(box[0] / d, box[1] / d, MAX(1, box[2] / d), MAX(1, box[3] / d));
     Fluid_Scissor(r, d);
@@ -1172,6 +1483,17 @@ static void Fluid_Stats(void) {
     fluid.statDrops += fluid.frameDrops;
     fluid.statMist += fluid.frameMist;
     fluid.statWet += fluid.frameWet;
+    // the stains' CPU time and uploads of the frame before (this frame's
+    // are still to come)
+    fluid.statCpuSum += fluid.statCpuUs;
+    if (fluid.statCpuUs > fluid.statCpuMax)
+        fluid.statCpuMax = fluid.statCpuUs;
+    fluid.statRowsSum += fluid.statRows;
+    fluid.statFrames2++;
+    if (r_fluidStats->integer >= 2)
+        ri.Printf(PRINT_ALL, "fluidcpu: %.3f ms stains CPU, %d rows uploaded\n", fluid.statCpuUs * 0.001, fluid.statRows);
+    fluid.statCpuUs = 0.0;
+    fluid.statRows = 0;
     if (now - fluid.statLast >= 1000 && fluid.statFrames && !fluid.timer[0][0]) {
         ri.Printf(PRINT_ALL, "fluid: GPU time n/a (no timer queries), quality %d, per frame %d drops %d mist %d wet\n",
                   fluid.frameQuality, fluid.statDrops / fluid.statFrames, fluid.statMist / fluid.statFrames,
@@ -1191,6 +1513,13 @@ static void Fluid_Stats(void) {
         fluid.statFrames = fluid.statDrops = fluid.statMist = fluid.statWet = 0;
         fluid.statLast = now;
     }
+    if (now - fluid.statLast2 >= 1000 && fluid.statFrames2) {
+        ri.Printf(PRINT_ALL, "fluid: stains %.3f ms CPU (max %.3f), %d stain rows uploaded a frame\n",
+                  fluid.statCpuSum * 0.001 / fluid.statFrames2, fluid.statCpuMax * 0.001, fluid.statRowsSum / fluid.statFrames2);
+        fluid.statCpuSum = fluid.statCpuMax = 0.0;
+        fluid.statRowsSum = fluid.statFrames2 = 0;
+        fluid.statLast2 = now;
+    }
 }
 
 void RB_FluidMidScene(void) {
@@ -1198,6 +1527,8 @@ void RB_FluidMidScene(void) {
     ivec4_t box;
     mat4_t mvp;
     qboolean timing;
+    fluidPass_t wet, drops, mist;
+    double t0;
 
     if (!Fluid_MainView())
         return;
@@ -1220,29 +1551,37 @@ void RB_FluidMidScene(void) {
     box[3] = backEnd.viewParms.viewportHeight;
     Mat4Multiply(backEnd.viewParms.projectionMatrix, backEnd.viewParms.world.modelMatrix, mvp);
 
-    // 1. the scene so far: colour for refraction and reflections, depth to
-    // read while drawing into the scene's own
-    FBO_FastBlit(fbo, NULL, &fluid.copyFbo, NULL, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    FBO_FastBlit(fbo, NULL, &fluid.copyFbo, NULL, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    t0 = Fluid_Us();
+    Fluid_WetPass(box, mvp, &wet);
+    if (t0 > 0.0)
+        fluid.statCpuUs += Fluid_Us() - t0;
+    Fluid_DropsPass(box, mvp, &drops);
+    Fluid_MistPass(box, mvp, &mist);
+
+    // 1. the scene so far: colour for refraction and reflections (stains
+    // and drops), depth to read while drawing into the scene's own (all);
+    // whole, as reflections march across the screen; none when no blood
+    // is on screen
+    if (wet.on || drops.on)
+        FBO_FastBlit(fbo, NULL, &fluid.copyFbo, NULL, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (wet.on || drops.on || mist.on)
+        FBO_FastBlit(fbo, NULL, &fluid.copyFbo, NULL, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
 
     if (timing) {
         qglEndQuery(GL_TIME_ELAPSED);
         qglBeginQuery(GL_TIME_ELAPSED, fluid.timer[fluid.timerFrame % FLUID_TIMERS][1]);
     }
-    if (!(r_fluidSkip->integer & 1))
-        Fluid_DrawWet(fbo, box, mvp);
+    Fluid_DrawWet(fbo, box, mvp, &wet);
     if (timing) {
         qglEndQuery(GL_TIME_ELAPSED);
         qglBeginQuery(GL_TIME_ELAPSED, fluid.timer[fluid.timerFrame % FLUID_TIMERS][2]);
     }
-    if (!(r_fluidSkip->integer & 2))
-        Fluid_DrawDrops(fbo, box, mvp);
+    Fluid_DrawDrops(fbo, box, mvp, &drops);
     if (timing) {
         qglEndQuery(GL_TIME_ELAPSED);
         qglBeginQuery(GL_TIME_ELAPSED, fluid.timer[fluid.timerFrame % FLUID_TIMERS][3]);
     }
-    if (!(r_fluidSkip->integer & 4))
-        Fluid_DrawMist(fbo, box, mvp);
+    Fluid_DrawMist(fbo, box, mvp, &mist);
 
     if (timing) {
         qglEndQuery(GL_TIME_ELAPSED);
