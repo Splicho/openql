@@ -927,6 +927,9 @@ const void* RB_DrawSurfs(const void* data) {
 
                 RB_InstantQuad2(quadVerts, texCoords);
             }
+
+            // the material pass of the screen space reflections, main view only
+            RB_SsrMaterialPass(cmd->drawSurfs, cmd->numDrawSurfs, oldFbo);
         }
 
         FBO_Bind(oldFbo);
@@ -1252,6 +1255,8 @@ const void* RB_PostProcess(const void* data) {
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
     // Distance haze is scene-referred, so it lands before tone mapping.
+    if (cmd)
+        RB_Ssr(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
 
     if (srcFbo) {
