@@ -669,6 +669,9 @@ typedef enum {
     UNIFORM_EFFECTRECT,
     UNIFORM_EFFECTPARAMS,
 
+    UNIFORM_AOMAP,
+    UNIFORM_AOPARAMS,
+
     UNIFORM_COUNT
 } uniform_t;
 
@@ -1632,6 +1635,9 @@ extern cvar_t* r_depthPrepass;
 extern cvar_t* r_ssao;
 
 extern cvar_t* r_depthHaze;
+extern cvar_t* r_ao;
+extern cvar_t* r_aoDetail;
+extern cvar_t* r_aoMultiBounce;
 extern cvar_t* r_depthHazeAmount;
 extern cvar_t* r_depthHazeNear;
 extern cvar_t* r_depthHazeFar;
@@ -1689,7 +1695,7 @@ occlusion read the depth prepass.  Asking for either implies what it needs, so
 each works from a single switch and switching it off leaves nothing behind.
 */
 #define R_SUNLIGHT_MODE() (r_sunlightMode->integer ? r_sunlightMode->integer : (r_sunShadows->integer ? 1 : 0))
-#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer)
+#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer || r_ao->integer)
 extern cvar_t* r_shadowFilter;
 extern cvar_t* r_shadowBlur;
 extern cvar_t* r_shadowMapSize;
@@ -2232,6 +2238,17 @@ void R_WaterRefractionInit(void);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
+
+/* ambient occlusion (tr_ao.c) */
+#define AO_TMU 7 /* the main pass reads the occlusion here; bound again before each draw */
+void R_AoInit(void);
+void R_AoShutdown(void);
+void R_AoStartup(void);
+qboolean R_AoActive(void);
+void RB_AoBindResult(void);
+void RB_AoEndView(void);
+void RB_AoPass(FBO_t* viewFbo);
+void RB_AoDebug(FBO_t* fbo);
 
 #define MAX_POLYS 600
 #define MAX_POLYVERTS 3000
