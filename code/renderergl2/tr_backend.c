@@ -1258,7 +1258,6 @@ const void* RB_PostProcess(const void* data) {
 
     // Distance haze is scene-referred, so it lands before tone mapping.
     RB_DepthHaze(srcFbo, srcBox);
-    RB_AoDebug(srcFbo);
 
     if (srcFbo) {
         if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer)) {
@@ -1277,6 +1276,9 @@ const void* RB_PostProcess(const void* data) {
             FBO_BlitFromTexture(tr.whiteImage, NULL, NULL, srcFbo, srcBox, NULL, color, GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO);
         }
     }
+
+    // r_aoDebug: the occlusion as it is, past the exposure and tone mapping
+    RB_AoDebug(srcFbo);
 
     // From here on the image is display-referred, which is what the passes
     // below expect: they go through an 8 bit scratch target.
