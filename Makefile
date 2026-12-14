@@ -1445,6 +1445,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_image_tga.o \
   $(B)/renderergl2/tr_image_dds.o \
   $(B)/renderergl2/tr_init.o \
+  $(B)/renderergl2/tr_lava.o \
   $(B)/renderergl2/tr_light.o \
   $(B)/renderergl2/tr_main.o \
   $(B)/renderergl2/tr_marks.o \
@@ -1485,6 +1486,11 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/down4x_fp.o \
   $(B)/renderergl2/glsl/down4x_vp.o \
   $(B)/renderergl2/glsl/film_fp.o \
+  $(B)/renderergl2/glsl/lava_common.o \
+  $(B)/renderergl2/glsl/lava_fp.o \
+  $(B)/renderergl2/glsl/lava_sim_fp.o \
+  $(B)/renderergl2/glsl/lava_sim_vp.o \
+  $(B)/renderergl2/glsl/lava_vp.o \
   $(B)/renderergl2/glsl/fogpass_fp.o \
   $(B)/renderergl2/glsl/fogpass_vp.o \
   $(B)/renderergl2/glsl/generic_fp.o \
@@ -1949,6 +1955,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_lavafx.o \
   $(B)/$(BASEGAME)/cgame/cg_players.o \
   $(B)/$(BASEGAME)/cgame/cg_playerstate.o \
   $(B)/$(BASEGAME)/cgame/cg_predict.o \

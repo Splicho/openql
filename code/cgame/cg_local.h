@@ -2499,6 +2499,10 @@ qboolean trap_GetEntityToken(char* buffer, int bufferSize);
 
 void CG_ClearParticles(void);
 void CG_AddParticles(void);
+
+// cg_lavafx.c
+void CG_LavaFxInit(void);
+void CG_AddLavaFx(void);
 void CG_ParticleSnow(qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb, float range, int snum);
 void CG_ParticleSmoke(qhandle_t pshader, centity_t* cent);
 void CG_AddParticleShrapnel(localEntity_t* le);

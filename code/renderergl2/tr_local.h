@@ -2304,6 +2304,12 @@ void RB_HeatHaze(FBO_t* fbo, ivec4_t box);
 
 #define MAX_POLYS 600
 #define MAX_POLYVERTS 3000
+/* lava and slime surfaces (tr_lava.c) */
+void R_LavaInit(void);
+void R_LavaShutdown(void);
+int R_LavaMode(void);
+qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
+
 
 typedef struct {
     drawSurf_t drawSurfs[MAX_DRAWSURFS];

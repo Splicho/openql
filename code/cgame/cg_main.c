@@ -3589,6 +3589,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
 
     CG_InitMarkPolys();
 
+    CG_LavaFxInit();
     cg.infoScreenText[0] = 0;
 
     CG_SetConfigValues();
