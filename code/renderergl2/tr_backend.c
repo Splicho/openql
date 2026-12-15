@@ -970,6 +970,12 @@ const void* RB_DrawSurfs(const void* data) {
         RB_ShadowFinish();
 
         RB_RenderFlares();
+
+        // r_edgeChip see-through check (edgechip_sweep)
+        if (r_edgeChip->integer) {
+            RB_EdgeChipCapture();
+            SetViewportAndScissor();
+        }
     }
 
     if (glRefConfig.framebufferObject && tr.renderCubeFbo && backEnd.viewParms.targetFbo == tr.renderCubeFbo) {
