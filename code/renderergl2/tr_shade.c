@@ -94,6 +94,7 @@ void RB_BeginSurface(shader_t* shader, int fogNum, int cubemapIndex) {
     tess.numVertexes = 0;
     tess.shader = state;
     tess.fogNum = fogNum;
+    tess.softSize = 0.0f;
     tess.cubemapIndex = cubemapIndex;
     tess.dlightBits = 0;
     tess.pshadowBits = 0;
@@ -962,6 +963,8 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
         }
 
         GLSL_BindProgram(sp);
+
+        RB_SetSoftParams(sp, pStage);
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);

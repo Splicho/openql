@@ -1193,6 +1193,7 @@ void R_Register(void) {
 
     r_depthPrepass = ri.Cvar_Get("r_depthPrepass", "0", CVAR_ARCHIVE);
     r_ssao = ri.Cvar_Get("r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE);
+    R_SoftSpritesInit();
 
     r_normalMapping = ri.Cvar_Get("r_normalMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
     r_specularMapping = ri.Cvar_Get("r_specularMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1505,6 +1506,7 @@ void RE_Shutdown(qboolean destroyWindow) {
     if (tr.registered) {
         R_IssuePendingRenderCommands();
         R_ShutDownQueries();
+        R_SoftSpritesShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();
