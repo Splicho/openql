@@ -352,6 +352,17 @@ void RE_RenderScene(const refdef_t* fd) {
 
     RE_BeginScene(fd);
 
+    // Rebuild simulation state without rendering before the seek target.
+    if ((fd->rdflags & (RDF_SIMULATE | RDF_NOWORLDMODEL)) == RDF_SIMULATE) {
+        R_SmokeBeginScene(&tr.refdef);
+        R_AddSmokeSimulateCmd();
+        tr.frameSimulated = qtrue;
+        RE_EndScene();
+        tr.frontEndMsec += ri.Milliseconds() - startTime;
+        return;
+    }
+    tr.frameDrawn = qtrue;
+
     if (!(fd->rdflags & RDF_NOWORLDMODEL)) {
         R_SmokeBeginScene(&tr.refdef);
     }
