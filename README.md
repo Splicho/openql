@@ -137,7 +137,10 @@ The exact commands used by CI, including packaging, are in [`.github/workflows/m
 - Custom crosshair builder under Settings, Crosshair: shapes, thickness, gap, length, outer lines, centre dot, outline, opacity, exact colours, dynamic gap and presets.
 - Bunch of QoL improvements, native quake 3 gore, cpma fullbright skins etc.
 - `.fx` scripting engine, known from wolfcam/q3mme.
+- New lightning gun beams in the OpenGL 2 renderer, `cg_lightningStyle 15` to `21`: Arc Storm, Plasma Jet, Tesla Helix, Ion Beam, Stepped Leader, Lumen Beam (lights its surroundings) and Neon Filament (HDR energy beams drawn by `r_beamFx`, demo-deterministic; `cg_lightningFxQuality 0` for a lighter version; other renderers draw the classic shaft).
+- New rail trails (`cg_railStyle` 3 to 6): Hypersonic, Quantum Spiral, Frozen Lightning and Reality Tear; they last `cg_railTrailTime`, and 3 and 6 also bend the view with `r_shockwave`.
 - New console commands: `help <command or cvar>` and `searchconsole`.
+- Ray-marched plasma bolts in the OpenGL 2 renderer: `cg_plasmaStyle 3` (goo with gravitational lensing), plus prototype styles 4 star core (a spiked star), 5 electric jelly, 6 liquid mercury (chrome teardrops) and 7 void shard. Each has its own impact. Tune with `r_plasmaQuality`, `r_plasmaLens`, `cg_plasmaTrail` and `cg_plasmaLight`; the other renderers draw sprites. Costs are in [perf.md](perf.md).
 
 ## If your antivirus blocks it
 

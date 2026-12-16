@@ -1024,6 +1024,11 @@ static consoleCommand_t commands[] = {
     {"split", CG_Split_f},
     {"splitnext", CG_SplitNext_f},
     {"shockwavetest", CG_ShockwaveTest_f},
+    {"railstyletest", CG_RailStyleTest_f},
+    {"plasmatest", CG_PlasmaTest_f},
+    {"weaponFxTest", CG_WeaponFxTest_f},
+    {"weaponFxProfile", CG_WeaponFxProfile_f},
+    {"railtrailtest", CG_RailTrailTest_f},
 };
 
 qboolean CG_ConsoleCommand(void) {
