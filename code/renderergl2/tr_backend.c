@@ -975,6 +975,10 @@ const void* RB_DrawSurfs(const void* data) {
         RB_RenderFlares();
     }
 
+    // r_taa: the motion buffer of the view, now that its depth is complete
+    if (!isShadowView)
+        RB_TaaMotion(cmd->drawSurfs, cmd->numDrawSurfs);
+
     if (glRefConfig.framebufferObject && tr.renderCubeFbo && backEnd.viewParms.targetFbo == tr.renderCubeFbo) {
         cubemap_t* cubemap = &tr.cubemaps[backEnd.viewParms.targetFboCubemapIndex];
 
@@ -1111,6 +1115,7 @@ const void* RB_SwapBuffers(const void* data) {
         RB_EndSurface();
     }
 
+    RB_TaaEndFrame();
     if (r_showImages->integer) {
         RB_ShowImages();
     }
@@ -1258,6 +1263,12 @@ const void* RB_PostProcess(const void* data) {
 
     // Distance haze is scene-referred, so it lands before tone mapping.
     RB_DepthHaze(srcFbo, srcBox);
+
+    // Temporal anti-aliasing: last of the scene-referred passes, so the
+    // exposure, bloom, refraction, blur, depth of field and film all work on
+    // the resolved image and the grain never gets into its history.
+    if (cmd)
+        RB_Taa(srcFbo, srcBox);
 
     if (srcFbo) {
         if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer)) {

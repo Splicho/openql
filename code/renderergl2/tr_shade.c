@@ -947,6 +947,12 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
             break;
         }
 
+        if (backEnd.velocityFill) {
+            // r_taa: the motion of the entity, once for the batch (tr_taa.c)
+            RB_TaaMotionStage(input);
+            break;
+        }
+
         if (backEnd.depthFill) {
             if (pStage->glslShaderGroup == tr.lightallShader) {
                 int index = 0;
