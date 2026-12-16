@@ -47,7 +47,7 @@ If the reader needs the original failure analysis, sections 9-10 are retained be
 
 `r_taa 1` (or `2`, demos only) in renderergl2, `code/renderergl2/tr_taa.c`,
 shaders `glsl/taa_*.glsl` (full screen passes) and `glsl/taavelocity_*.glsl`
-(entity motion). Cvars: `r_taaFeedback` (0.9), `r_taaSharpen` (0.25),
+(entity motion). Cvars: `r_taaFeedback` (0.9), `r_taaSharpen` (0.45; Titan tuning, EV FX-36),
 `r_taaDebug` (1 motion, 2 pixel kind and depth, 3 print history resets).
 
 **Jitter.** Only the first scene of a frame that has the world in it is
