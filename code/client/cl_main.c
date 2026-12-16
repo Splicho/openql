@@ -1328,6 +1328,8 @@ void CL_DemoResume(int pos) {
 static qboolean CL_DemoRewind(int pos) {
 	demoBackup_t* b = NULL;
 	fileHandle_t demofile;
+	float captureFrameRemainder = CL_VideoCapturing() ? clc.aviVideoFrameRemainder : 0;
+	float captureSoundRemainder = clc.aviSoundFrameRemainder;
 	int i, lead;
 
 	if (!demoBackups || !cgvm) {
@@ -1350,6 +1352,10 @@ static qboolean CL_DemoRewind(int pos) {
 	memcpy(&cl, &b->cl, sizeof(cl));
 	memcpy(&clc, &b->clc, sizeof(clc));
 	clc.demofile = demofile;
+	if (CL_VideoRecording()) {
+		clc.aviVideoFrameRemainder = captureFrameRemainder;
+		clc.aviSoundFrameRemainder = captureSoundRemainder;
+	}
 	FS_Seek(clc.demofile, b->filePos, FS_SEEK_SET);
 	demoStretch = b->stretch;
 	demoLastSnap = b->lastSnap;
@@ -1373,6 +1379,9 @@ static void CL_DemoSeek(int pos) {
 	}
 	demoSeekStartTime = Sys_Milliseconds();
 	CL_DemoResetDroppedCommands();
+	if (CL_VideoRecording() && !CL_VideoCapturing()) {
+		clc.aviVideoFrameRemainder = 0;
+	}
 	n = demoStretches - 1;
 	if (pos < 0) {
 		pos = 0;
@@ -3366,7 +3375,7 @@ void CL_Frame(int msec) {
         }
     }
 
-    if (CL_VideoRecording() && cl_videoFrameRate->integer && msec) {
+    if (CL_VideoCapturing() && cl_videoFrameRate->integer && msec) {
         if (clc.state == CA_ACTIVE || cl_forceavidemo->integer) {
             /* Tooling: each video frame is 1/fps of demo time scaled by timescale,
                so lowering timescale while recording gives slow motion. */
@@ -3374,10 +3383,12 @@ void CL_Frame(int msec) {
             /* With cl_aviMotionBlur a video frame is several client frames,
                each advancing this part of the frame interval. */
             float step = CL_TakeVideoSubFrame();
-            float frameDuration = MAX(1000.0f / fps * com_timescale->value, 0.05f) * step + clc.aviVideoFrameRemainder;
+            double frameDuration = MAX(1000.0 / fps * com_timescale->value, 0.05) * step + clc.aviVideoFrameRemainder;
 
-            msec = (int)frameDuration;
-            clc.aviVideoFrameRemainder = frameDuration - msec;
+            /* Preserve integral demo timestamps at recurring frame boundaries,
+               for example 500 ms after 60 frames at half speed. */
+            msec = (int)(frameDuration + 0.000001);
+            clc.aviVideoFrameRemainder = MAX(frameDuration - msec, 0.0);
             /* Tooling: game time this video frame stands for, in ms, so the demo
                camera director can run a clock while the demo is frozen. */
             Cvar_Set("cl_frameMsec", va("%.4f", 1000.0f / fps * com_timescale->value * step));
@@ -4032,6 +4043,7 @@ void CL_Init(void) {
     cl_showTimeDelta = Cvar_Get("cl_showTimeDelta", "0", CVAR_TEMP);
     cl_smoothClock = Cvar_Get("cl_smoothClock", "1", CVAR_ARCHIVE);
     cl_freezeDemo = Cvar_Get("cl_freezeDemo", "0", CVAR_TEMP);
+    Cvar_Get("cl_videoPause", "0", CVAR_TEMP);
     rcon_client_password = Cvar_Get("rconPassword", "", CVAR_TEMP);
     cl_activeAction = Cvar_Get("activeAction", "", CVAR_TEMP);
 
