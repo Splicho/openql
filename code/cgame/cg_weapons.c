@@ -2267,6 +2267,7 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
     vec3_t sprOrg;
     vec3_t sprVel;
         CG_WeaponFxImpact(weapon, origin, dir, soundType);
+        CG_ImpactDebris(weapon, origin, dir, soundType);
 
     if (weapon >= 0 && weapon < WP_MAX_NUM_WEAPONS_ALL_PROTOCOLS &&
         CG_FX_RunImpactScript(EffectScripts.weapons[weapon].impactScript, NULL, origin, dir)) {

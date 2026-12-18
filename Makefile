@@ -1953,6 +1953,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_railstyles.o \
   $(B)/$(BASEGAME)/cgame/cg_plasma.o \
   $(B)/$(BASEGAME)/cgame/cg_weaponfx.o \
+  $(B)/$(BASEGAME)/cgame/cg_impactdebris.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \
