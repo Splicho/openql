@@ -2247,12 +2247,24 @@ void CG_GibPlayer(vec3_t playerOrigin, vec3_t dir);
 qboolean CG_Q3GibsEnabled(void);
 // cg_lightfx.c
 qboolean CG_LightFxImpact(int weapon, const vec3_t origin, const vec3_t dir, const float* railColor);
+qboolean CG_LightFxLightsImpact(int weapon);
 void CG_LightFxPlayer(centity_t* cent, qboolean enemy, const byte* tint);
 void CG_AddLightFx(void);
-qboolean CG_LightFxFlash(const vec3_t origin, float radius, const float* color);
-qboolean CG_LightFxMissile(const vec3_t origin, float radius, const float* color);
+qboolean CG_LightFxMuzzle(int clientNum, const vec3_t origin, float radius, const float* color, qboolean on);
+qboolean CG_LightFxMuzzleLive(int clientNum);
+qboolean CG_LightFxMissile(const vec3_t origin, float radius, const float* color, const trajectory_t* pos);
+void CG_LightFxRailBeam(const vec3_t start, const vec3_t end, const float* railColor, qboolean spiral);
 void CG_LightFxTest_f(void);
 void CG_LightFxStats_f(void);
+void CG_LightFxClamp_f(void);
+qboolean CG_SphereInView(const vec3_t origin, float radius);
+
+//
+// cg_occlusion.c
+//
+qboolean CG_PlayerOccluded(const centity_t* cent);
+qboolean CG_LightOccluded(const vec3_t origin);
+qboolean CG_PointOccluded(const vec3_t origin);
 
 qboolean CG_Q3BloodEnabled(void);
 qhandle_t CG_ElectroGibSparkShader(vec4_t color);

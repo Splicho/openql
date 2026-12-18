@@ -2130,7 +2130,6 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
     vec3_t sprVel;
     qboolean lightFx;
 
-
     {
         vec3_t railColor;
         qboolean haveColor = qfalse;
@@ -2142,7 +2141,7 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
         } else {
             lightFx = CG_LightFxImpact(weapon, origin, dir, NULL);
         }
-        }
+    }
 
     if (weapon >= 0 && weapon < WP_MAX_NUM_WEAPONS_ALL_PROTOCOLS &&
         CG_FX_RunImpactScript(EffectScripts.weapons[weapon].impactScript, NULL, origin, dir)) {

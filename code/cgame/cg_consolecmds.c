@@ -1025,6 +1025,7 @@ static consoleCommand_t commands[] = {
     {"splitnext", CG_SplitNext_f},
     {"lightfxtest", CG_LightFxTest_f},
     {"lightfxstats", CG_LightFxStats_f},
+    {"lightfxclamp", CG_LightFxClamp_f},
 };
 
 qboolean CG_ConsoleCommand(void) {
