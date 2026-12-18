@@ -1115,6 +1115,7 @@ scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
     return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_ao->integer || (r_taa && r_taa->integer);
+           (r_contactShadows && r_contactShadows->integer) ||
 }
 
 void R_Register(void) {
@@ -1193,6 +1194,7 @@ void R_Register(void) {
     r_depthPrepass = ri.Cvar_Get("r_depthPrepass", "0", CVAR_ARCHIVE);
     r_ssao = ri.Cvar_Get("r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE);
     R_AoInit();
+    R_ContactShadowInit();
     R_TaaInit();
 
     r_normalMapping = ri.Cvar_Get("r_normalMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1465,6 +1467,7 @@ void R_Init(void) {
     GLSL_InitGPUShaders();
 
     R_AoStartup();
+    R_ContactShadowStartup();
 
     R_InitVaos();
 
@@ -1508,6 +1511,7 @@ void RE_Shutdown(qboolean destroyWindow) {
         R_ShutDownQueries();
         R_TaaShutdown();
         R_AoShutdown();
+        R_ContactShadowShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();

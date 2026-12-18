@@ -1463,6 +1463,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_sky.o \
   $(B)/renderergl2/tr_taa.o \
   $(B)/renderergl2/tr_ao.o \
+  $(B)/renderergl2/tr_contactshadow.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1500,6 +1501,7 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/ssao_fp.o \
   $(B)/renderergl2/glsl/ao_fp.o \
   $(B)/renderergl2/glsl/ao_vp.o \
+  $(B)/renderergl2/glsl/contactshadow_fp.o \
   $(B)/renderergl2/glsl/taa_fp.o \
   $(B)/renderergl2/glsl/taa_vp.o \
   $(B)/renderergl2/glsl/taavelocity_fp.o \

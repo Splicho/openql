@@ -426,6 +426,7 @@ typedef struct shader_s {
     int contentFlags;
 
     qboolean entityMergable;
+    qboolean shadowDecal;     // the blob shadow under players (markShadow): the contact shadows keep it from darkening twice
 
     qboolean isSky;
     skyParms_t sky;
@@ -677,6 +678,9 @@ typedef enum {
 
     UNIFORM_AOMAP,
     UNIFORM_AOPARAMS,
+
+    UNIFORM_CONTACTSHADOWMAP,
+    UNIFORM_CONTACTSHADOWPARAMS,
 
     UNIFORM_COUNT
 } uniform_t;
@@ -1348,6 +1352,7 @@ typedef struct {
     FBO_t* last2DFBO;
     qboolean colorMask[4];
     qboolean depthFill;
+    int prepassPart; /* depth prepass split for the contact shadows: 1 the world, 2 the models, 0 all */
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
     qboolean velocityFill;   /* the depth fill in progress is the entity motion of r_taa */
@@ -1710,7 +1715,7 @@ occlusion read the depth prepass.  Asking for either implies what it needs, so
 each works from a single switch and switching it off leaves nothing behind.
 */
 #define R_SUNLIGHT_MODE() (r_sunlightMode->integer ? r_sunlightMode->integer : (r_sunShadows->integer ? 1 : 0))
-#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer || r_ao->integer)
+#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer || r_ao->integer || r_contactShadows->integer)
 extern cvar_t* r_shadowFilter;
 extern cvar_t* r_shadowBlur;
 extern cvar_t* r_shadowMapSize;
@@ -2264,6 +2269,24 @@ void RB_AoBindResult(void);
 void RB_AoEndView(void);
 void RB_AoPass(FBO_t* viewFbo);
 void RB_AoDebug(FBO_t* fbo);
+
+/* screen space contact shadows (tr_contactshadow.c) */
+#define CS_TMU 11 /* the main pass reads the visibility here; bound again before each draw (13 is DSHADOW_TMU, a sampler2DShadow in lightall; 10 is FX-42's WET_TMU) */
+extern cvar_t* r_contactShadows;
+extern cvar_t* r_contactShadowStrength;
+void R_ContactShadowInit(void);
+void R_ContactShadowShutdown(void);
+void R_ContactShadowStartup(void);
+qboolean R_ContactShadowActive(void);
+qboolean R_ContactShadowSunLit(void);
+const char* R_ContactShadowFailure(void);
+void R_ContactShadowLight(vec3_t dir, float* weight, qboolean* sun);
+void RB_ContactShadowBindResult(void);
+void RB_ContactShadowEndView(void);
+void RB_ContactShadowPass(FBO_t* viewFbo);
+qboolean RB_ContactShadowSplitPrepass(FBO_t* viewFbo);
+void RB_ContactShadowCaptureWorldDepth(FBO_t* viewFbo);
+void RB_ContactShadowDebug(FBO_t* fbo);
 
 /* temporal anti-aliasing (tr_taa.c) */
 extern cvar_t* r_taa;
