@@ -63,6 +63,8 @@ extern const char* fallbackShader_qlcolorcorrect_fp;
 extern const char* fallbackShader_qlbrightpass_fp;
 extern const char* fallbackShader_qlblur_fp;
 extern const char* fallbackShader_qlcombine_fp;
+extern const char* fallbackShader_caustics_vp;
+extern const char* fallbackShader_caustics_fp;
 
 typedef struct uniformInfo_s {
     char* name;
@@ -1290,6 +1292,41 @@ void GLSL_InitGPUShaders(void) {
 
     /* heat haze over lava: optional in the same way */
     if (r_heatHaze->integer) {
+    the water caustic pass (r_caustics): always built (three small programs),
+    so it switches on without a restart
+    */
+    for (i = 0; i < CAUSTICSDEF_COUNT; i++) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD | ATTR_LIGHTCOORD | ATTR_COLOR | ATTR_NORMAL;
+        extradefines[0] = '\0';
+
+        if (i == CAUSTICSDEF_VERTEX_ANIMATION) {
+            if (!glRefConfig.gpuVertexAnimation)
+                continue;
+            Q_strcat(extradefines, 1024, "#define USE_VERTEX_ANIMATION\n");
+            attribs |= ATTR_POSITION2 | ATTR_NORMAL2;
+        } else if (i == CAUSTICSDEF_BONE_ANIMATION) {
+            if (!glRefConfig.glslMaxAnimatedBones)
+                continue;
+            Q_strcat(extradefines, 1024, va("#define USE_BONE_ANIMATION\n#define MAX_GLSL_BONES %d\n", glRefConfig.glslMaxAnimatedBones));
+            attribs |= ATTR_BONE_INDEXES | ATTR_BONE_WEIGHTS;
+        }
+
+        if (!GLSL_InitGPUShader(&tr.causticsShader[i], "caustics", attribs, qtrue, extradefines, qtrue, fallbackShader_caustics_vp, fallbackShader_caustics_fp)) {
+            ri.Printf(PRINT_WARNING, "Could not load the caustics shader: r_caustics is off\n");
+            break;
+        }
+
+        GLSL_InitUniforms(&tr.causticsShader[i]);
+
+        GLSL_SetUniformInt(&tr.causticsShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
+        GLSL_SetUniformInt(&tr.causticsShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+
+        GLSL_FinishGPUShader(&tr.causticsShader[i]);
+
+        numEtcShaders++;
+    }
+
+    /*
         attribs = ATTR_POSITION | ATTR_TEXCOORD;
         extradefines[0] = '\0';
 
@@ -1585,6 +1622,8 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.refractShader);
     GLSL_DeleteGPUShader(&tr.heatHazeShader);
     GLSL_DeleteGPUShader(&tr.lavaSmokeShader);
+    for (i = 0; i < CAUSTICSDEF_COUNT; i++)
+        GLSL_DeleteGPUShader(&tr.causticsShader[i]);
     for (i = 0; i < 4; i++)
         GLSL_DeleteGPUShader(&tr.qlColorCorrectShader[i]);
 

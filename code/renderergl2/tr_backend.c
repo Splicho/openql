@@ -330,6 +330,22 @@ static qboolean RB_SkipInDepthFill(const shader_t* shader) {
     return shader->sort != SS_OPAQUE && shader->sort != SS_PORTAL;
 }
 
+/*
+Draws the list, with the water caustics (r_caustics) after its opaque
+surfaces when the view has any.
+*/
+static void RB_RenderSurfsWithCaustics(drawSurf_t* drawSurfs, int numDrawSurfs) {
+    int split = RB_CausticsSplit(drawSurfs, numDrawSurfs);
+
+    if (split < 0) {
+        RB_RenderDrawSurfList(drawSurfs, numDrawSurfs);
+        return;
+    }
+    RB_RenderDrawSurfList(drawSurfs, split);
+    RB_CausticsPass(drawSurfs, split);
+    RB_RenderDrawSurfList(drawSurfs + split, numDrawSurfs - split);
+}
+
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs) {
     shader_t *shader = NULL, *oldShader;
     int fogNum, oldFogNum;
@@ -938,7 +954,7 @@ const void* RB_DrawSurfs(const void* data) {
     }
 
     if (!isShadowView) {
-        RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+        RB_RenderSurfsWithCaustics(cmd->drawSurfs, cmd->numDrawSurfs);
 
         RB_WaterMask(cmd->drawSurfs, cmd->numDrawSurfs);
 
