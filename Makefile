@@ -1957,6 +1957,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_effects.o \
   $(B)/$(BASEGAME)/cgame/cg_gorestain.o \
   $(B)/$(BASEGAME)/cgame/cg_gorefluid.o \
+  $(B)/$(BASEGAME)/cgame/cg_wetness.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \

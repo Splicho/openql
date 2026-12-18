@@ -677,6 +677,8 @@ typedef enum {
     UNIFORM_EFFECTRECT,
     UNIFORM_EFFECTPARAMS,
 
+    UNIFORM_WETMAP,
+    UNIFORM_WETPARAMS,
     UNIFORM_COUNT
 } uniform_t;
 
@@ -2254,6 +2256,17 @@ void R_WaterRefractionInit(void);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
+
+/* wet surfaces, FX-42 (tr_fluid.c) */
+#define WET_TMU 10 /* the main pass and the ssr material pass read the wetness mask here (13 is the dlight shadow atlas, a sampler2DShadow in lightall) */
+extern cvar_t* r_wetness;
+extern cvar_t* r_wetnessStrength;
+extern cvar_t* r_wetnessDebug;
+qboolean R_WetnessWanted(void);
+qboolean R_WetnessActive(void);
+void RB_WetnessBind(int unit);
+void RB_WetnessPass(FBO_t* viewFbo);
+void RB_WetnessEndView(void);
 
 /* screen space reflections (tr_ssr.c) */
 void R_SsrInit(void);

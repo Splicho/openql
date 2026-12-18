@@ -1025,6 +1025,7 @@ static consoleCommand_t commands[] = {
     {"splitnext", CG_SplitNext_f},
     {"goretest", CG_GoreTest_f},
     {"gorespray", CG_GoreSpray_f},
+    {"wetsplash", CG_WetSplashTest_f},
 };
 
 qboolean CG_ConsoleCommand(void) {
