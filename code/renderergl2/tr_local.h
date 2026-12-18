@@ -2247,6 +2247,16 @@ void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 void R_SunShaftsInit(void);
 void R_SunShaftsShutdown(void);
 void RB_SunShafts(FBO_t* fbo, ivec4_t box);
+
+/* lens flares and lens dirt (tr_lensflare.c) */
+extern cvar_t* r_lensFlare;
+extern cvar_t* r_lensFlareStrength;
+extern cvar_t* r_lensDirt;
+void R_LensFlareInit(void);
+void R_LensFlareShutdown(void);
+qboolean R_LensFlareWanted(void);
+const char* R_LensFlareFailure(void);
+void RB_LensFlare(FBO_t* fbo, ivec4_t box);
 /* soft sprites (tr_softsprites.c) */
 #define SOFT_TMU 12 /* the opaque depth soft sprites read, bound again before each soft draw */
 extern cvar_t* r_softSprites;

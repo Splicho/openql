@@ -1116,6 +1116,10 @@ scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
     return r_film->integer || r_dof->integer || r_waterRefraction->integer;
+    // Lens flares and dirt (FX-40) composite into the scene target.
+    if (R_LensFlareWanted()) {
+        return qtrue;
+    }
 }
 
 void R_Register(void) {
@@ -1457,6 +1461,7 @@ void R_Init(void) {
     R_DofInit();
     R_WaterRefractionInit();
     R_SunShaftsInit();
+    R_LensFlareInit();
 
     R_QLPostInit();
 
@@ -1508,6 +1513,7 @@ void RE_Shutdown(qboolean destroyWindow) {
         R_IssuePendingRenderCommands();
         R_ShutDownQueries();
         R_SunShaftsShutdown();
+        R_LensFlareShutdown();
         R_SoftSpritesShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();

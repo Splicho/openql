@@ -1270,6 +1270,11 @@ const void* RB_PostProcess(const void* data) {
     RB_SunShafts(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
 
+    // Lens flares and lens dirt: light scattered inside the camera, added to
+    // the resolved scene (after the TAA history is kept) before the exposure
+    // and tone mapping.
+    RB_LensFlare(srcFbo, srcBox);
+
     if (srcFbo) {
         if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer)) {
             autoExposure = r_autoExposure->integer || r_forceAutoExposure->integer;
