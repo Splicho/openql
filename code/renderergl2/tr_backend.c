@@ -1301,6 +1301,8 @@ const void* RB_PostProcess(const void* data) {
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
     // Distance haze is scene-referred, so it lands before tone mapping.
+        // the indirect light of the next frame, from the lit surfaces alone
+        RB_SsgiPost(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
 
     // Temporal anti-aliasing: last of the scene-referred passes, so the

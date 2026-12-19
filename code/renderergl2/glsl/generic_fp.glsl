@@ -30,6 +30,14 @@ float ContactBeyondOcclusion(float c)
 }
 #endif
 
+#if defined(USE_SSGI)
+// screen space indirect light (tr_ssgi.c), last frame's: set on stages lit by
+// the lightmap, the vertices or the light grid only
+uniform sampler2D u_SsgiMap;
+uniform vec4      u_SsgiParams;     // x 1 where it applies, y 1 the texture is the light (lightmap), 0 the surface's colour
+uniform mat4      u_SsgiReproject;  // window position and depth to last frame's uv
+#endif
+
 varying vec2      var_DiffuseTex;
 
 varying vec4      var_Color;
@@ -88,5 +96,15 @@ void main()
 	}
 #endif
 	gl_FragColor.rgb *= occlusion;
+#if defined(USE_SSGI)
+	if (u_SsgiParams.x > 0.5)
+	{
+		vec4 q = u_SsgiReproject * vec4(gl_FragCoord.xy * r_FBufScale, gl_FragCoord.z, 1.0);
+		vec3 indirect = q.w > 0.0 ? texture2D(u_SsgiMap, q.xy / q.w).rgb : vec3(0.0);
+		// added to the light: a lightmap stage takes it as it is, the
+		// diffuse stage after multiplies it; a lit colour stage multiplies it here
+		gl_FragColor.rgb += u_SsgiParams.y > 0.5 ? indirect : indirect * color.rgb;
+	}
+#endif
 	gl_FragColor.a = alpha;
 }

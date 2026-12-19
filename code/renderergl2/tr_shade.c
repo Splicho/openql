@@ -633,6 +633,8 @@ static void ForwardDlight(void) {
         // direction, not the one the contact shadows were marched along
         RB_SetAoParams(sp, qfalse);
         RB_SetContactShadowParams(sp, qfalse);
+        // and no indirect light either: the base pass added it
+        RB_SsgiSetParams(sp, NULL, NULL);
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
@@ -1141,6 +1143,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
                 RB_SetContactShadowParamsMode(sp, R_ContactShadowActive() && !RB_SunMaskView(), qtrue);
             else
                 RB_SetContactShadowParams(sp, (baked || RB_VertexLitStage(input, pStage)) && R_ContactShadowActive());
+            RB_SsgiSetParams(sp, input, pStage);
         }
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);

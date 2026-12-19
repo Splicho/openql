@@ -1195,6 +1195,7 @@ void R_Register(void) {
     r_ssao = ri.Cvar_Get("r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE);
     R_AoInit();
     R_ContactShadowInit();
+    R_SsgiInit();
     R_TaaInit();
 
     r_normalMapping = ri.Cvar_Get("r_normalMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1468,6 +1469,7 @@ void R_Init(void) {
 
     R_AoStartup();
     R_ContactShadowStartup();
+    R_SsgiStartup();
 
     R_InitVaos();
 
@@ -1512,6 +1514,7 @@ void RE_Shutdown(qboolean destroyWindow) {
         R_TaaShutdown();
         R_AoShutdown();
         R_ContactShadowShutdown();
+        R_SsgiShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();

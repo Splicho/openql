@@ -181,6 +181,10 @@ static uniformInfo_t uniformsInfo[] =
 
         {"u_ContactShadowMap", GLSL_INT},
         {"u_ContactShadowParams", GLSL_VEC4},
+
+        {"u_SsgiMap", GLSL_INT},
+        {"u_SsgiParams", GLSL_VEC4},
+        {"u_SsgiReproject", GLSL_MAT16},
 };
 
 typedef enum {
@@ -378,6 +382,10 @@ static void GLSL_GetShaderHeader(GLenum shaderType, const GLchar* extra, char* d
 
     if (r_contactShadows->integer)
         Q_strcat(dest, size, "#define USE_CONTACT_SHADOW\n");
+    // screen space indirect light (tr_ssgi.c): only when it can run, so
+    // r_ssgi 0 leaves every program as it was
+    if (r_ssgi->integer && R_SsgiSupported())
+        Q_strcat(dest, size, "#define USE_SSGI\n");
 
     if (r_cubeMapping->integer) {
         int cubeMipSize = r_cubemapSize->integer;
@@ -924,6 +932,7 @@ void GLSL_InitGPUShaders(void) {
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_AOMAP, AO_TMU);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_CONTACTSHADOWMAP, CS_TMU);
+        GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_SSGIMAP, SSGI_TMU);
 
         GLSL_FinishGPUShader(&tr.genericShader[i]);
 
@@ -1135,6 +1144,7 @@ void GLSL_InitGPUShaders(void) {
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_AOMAP, AO_TMU);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_CONTACTSHADOWMAP, CS_TMU);
+        GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SSGIMAP, SSGI_TMU);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_NORMALMAP, TB_NORMALMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DELUXEMAP, TB_DELUXEMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SPECULARMAP, TB_SPECULARMAP);
