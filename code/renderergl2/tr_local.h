@@ -2252,6 +2252,14 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 
+
+extern cvar_t* r_dlightVolumetric;
+extern cvar_t* r_dlightVolumetricStrength;
+extern cvar_t* r_dlightVolumetricMax;
+void R_DlightVolumetricInit(void);
+void R_DlightVolumetricShutdown(void);
+void RB_DlightVolumetric(FBO_t* fbo, ivec4_t box);
+const char* R_DlightVolumetricFailure(void);
 /* shadows of the dynamic lights (tr_dlightshadow.c) */
 #define DSHADOW_TMU 13 /* the light pass reads the shadow atlas here */
 #define DSHADOW_MAX_LIGHTS 8 /* rows of the atlas */
@@ -2274,6 +2282,7 @@ void R_DlightShadowsCreateFbo(void);
 void R_RenderDlightShadowMaps(const refdef_t* fd);
 qboolean R_DlightShadowSkipEntity(const trRefEntity_t* ent);
 void RB_DlightShadowUniforms(shaderProgram_t* sp, const dlight_t* dl);
+const char* GLSL_DlightShadowDefines(const char* extradefines, qboolean wanted);
 void RB_DlightShadowViewBegin(void);
 void RB_DlightShadowViewEnd(void);
 void RB_DlightShadowDebug(FBO_t* dstFbo);

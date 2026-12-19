@@ -1114,6 +1114,9 @@ The film look, depth of field and water refraction each rewrite the finished
 scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
+    if (r_dlightVolumetric && r_dlightVolumetric->integer) {
+        return qtrue;
+    }
     return r_film->integer || r_dof->integer || r_waterRefraction->integer;
 }
 
@@ -1453,6 +1456,7 @@ void R_Init(void) {
     R_FilmInit();
     R_DofInit();
     R_WaterRefractionInit();
+    R_DlightVolumetricInit();
 
     R_QLPostInit();
 
@@ -1503,6 +1507,7 @@ void RE_Shutdown(qboolean destroyWindow) {
     if (tr.registered) {
         R_IssuePendingRenderCommands();
         R_ShutDownQueries();
+        R_DlightVolumetricShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();

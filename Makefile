@@ -1462,6 +1462,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
   $(B)/renderergl2/tr_sky.o \
+  $(B)/renderergl2/tr_dlightvol.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1498,6 +1499,8 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
+  $(B)/renderergl2/glsl/dlightvol_fp.o \
+  $(B)/renderergl2/glsl/dlightvol_vp.o \
   $(B)/renderergl2/glsl/ssao_vp.o \
   $(B)/renderergl2/glsl/texturecolor_fp.o \
   $(B)/renderergl2/glsl/texturecolor_vp.o \

@@ -1257,6 +1257,7 @@ const void* RB_PostProcess(const void* data) {
     srcBox[2] = backEnd.viewParms.viewportWidth;
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
+    RB_DlightVolumetric(srcFbo, srcBox);
     // Distance haze is scene-referred, so it lands before tone mapping.
     RB_DepthHaze(srcFbo, srcBox);
 
