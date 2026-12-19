@@ -313,6 +313,8 @@ void RE_BeginScene(const refdef_t* fd) {
     tr.refdef.num_pshadows = 0;
     tr.refdef.pshadows = &backEndData->pshadows[0];
 
+    tr.refdef.numBeamLights = 0;
+
     if (r_dynamiclight->integer == 0 ||
         r_vertexLight->integer == 1 ||
         glConfig.hardwareType == GLHW_PERMEDIA2) {
@@ -351,6 +353,7 @@ void RE_RenderScene(const refdef_t* fd) {
 
     RE_BeginScene(fd);
 
+        R_BeamsSceneLights(&tr.refdef);
     if (!(fd->rdflags & RDF_NOWORLDMODEL) && tr.refdef.num_dlights && r_dlightMode->integer >= 2) {
         R_RenderDlightCubemaps(fd);
     }

@@ -93,8 +93,10 @@ void RB_BeginSurface(shader_t* shader, int fogNum, int cubemapIndex) {
     // in its own vertex buffer, RB_CheckOverflow...) stays soft: the soft
     // sprite behind a passing player model was drawn hard.  A new batch of
     // the draw surface list sets it again.
-    if (state != tess.shader)
+    if (state != tess.shader) {
         tess.softSize = 0.0f;
+        tess.beam = 0;
+    }
 
     tess.numIndexes = 0;
     tess.firstIndex = 0;
@@ -971,6 +973,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
         GLSL_BindProgram(sp);
 
         RB_SetSoftParams(sp, pStage);
+        RB_SetBeamParams(sp);
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);

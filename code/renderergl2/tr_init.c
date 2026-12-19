@@ -1198,6 +1198,7 @@ void R_Register(void) {
     r_depthPrepass = ri.Cvar_Get("r_depthPrepass", "0", CVAR_ARCHIVE);
     r_ssao = ri.Cvar_Get("r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE);
     R_SoftSpritesInit();
+    R_BeamsInit();
 
     r_normalMapping = ri.Cvar_Get("r_normalMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
     r_specularMapping = ri.Cvar_Get("r_specularMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1508,6 +1509,7 @@ void RE_Shutdown(qboolean destroyWindow) {
     ri.Cmd_RemoveCommand("minimize");
     ri.Cmd_RemoveCommand("gfxmeminfo");
     ri.Cmd_RemoveCommand("exportCubemaps");
+    ri.Cmd_RemoveCommand("beamList");
 
     if (tr.registered) {
         R_IssuePendingRenderCommands();
@@ -1594,6 +1596,7 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp) {
     re.RegisterShader = RE_RegisterShader;
     re.RegisterShaderNoMip = RE_RegisterShaderNoMip;
     re.ShaderImageSize = RE_ShaderImageSize;
+    re.MapLamps = R_MapLamps;
     re.LoadWorld = RE_LoadWorldMap;
     re.SetWorldVisData = RE_SetWorldVisData;
     re.EndRegistration = RE_EndRegistration;
