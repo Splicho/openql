@@ -1981,6 +1981,7 @@ static void CG_RegisterGraphics(void) {
     for (i = 1; i < NUM_CROSSHAIRS; i++) {
         cgs.media.crosshairShader[i] = trap_R_RegisterShader(va("gfx/2d/crosshair%i", i));
     }
+    cgs.media.crosshairDotShader = trap_R_RegisterShaderNoMip(CROSSHAIR_DOT_IMAGE);
 
     cgs.media.backTileShader = trap_R_RegisterShader("gfx/2d/backtile");
     cgs.media.noammoShader = trap_R_RegisterShader("icons/noammo");

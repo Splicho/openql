@@ -2013,7 +2013,7 @@ static void CG_DrawCustomCrosshair(void) {
 	cy = (float)floor(cy) + 0.5f;
 	CH_Build(&style, unitScale, 1.0f, cx, cy, &cg_crosshairGeometry);
 
-	alpha[CH_PASS_OUTLINE] = style.outlineAlpha;
+	alpha[CH_PASS_OUTLINE] = alpha[CH_PASS_DOT_OUTLINE] = style.outlineAlpha;
 	alpha[CH_PASS_INNER] = style.alpha;
 	alpha[CH_PASS_OUTER] = style.outerAlpha;
 	alpha[CH_PASS_DOT] = style.dotAlpha;
@@ -2025,7 +2025,7 @@ static void CG_DrawCustomCrosshair(void) {
 		if (!n || alpha[pass] <= 0.0f) {
 			continue;
 		}
-		if (pass == CH_PASS_OUTLINE) {
+		if (pass == CH_PASS_OUTLINE || pass == CH_PASS_DOT_OUTLINE) {
 			c[0] = style.outlineColor[0];
 			c[1] = style.outlineColor[1];
 			c[2] = style.outlineColor[2];
@@ -2043,7 +2043,8 @@ static void CG_DrawCustomCrosshair(void) {
 		for (i = 0; i < n; i++) {
 			const float* r = cg_crosshairGeometry.rect[pass][i];
 
-			trap_R_DrawStretchPic(r[0], r[1], r[2], r[3], 0, 0, 0, 0, cgs.media.whiteShader);
+			trap_R_DrawStretchPic(r[0], r[1], r[2], r[3], 0, 0, 1, 1,
+			                      CH_IsDotPass(pass) ? cgs.media.crosshairDotShader : cgs.media.whiteShader);
 		}
 	}
 	trap_R_SetColor(NULL);

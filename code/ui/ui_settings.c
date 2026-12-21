@@ -1160,6 +1160,7 @@ static qboolean ST_CrosshairPassColor(int pass, const chStyle_t* style, const ve
 
     switch (pass) {
         case CH_PASS_OUTLINE:
+        case CH_PASS_DOT_OUTLINE:
             out[0] = style->outlineColor[0];
             out[1] = style->outlineColor[1];
             out[2] = style->outlineColor[2];
@@ -1205,7 +1206,11 @@ void UI_CustomCrosshair_DrawSM(float cx, float cy, float unitScale, const float*
         for (i = 0; i < geo.count[pass]; i++) {
             const float* r = geo.rect[pass][i];
 
-            SM_Fill(r[0], r[1], r[2], r[3], color, clip ? &clipRect : NULL);
+            if (CH_IsDotPass(pass)) {
+                SM_PicColor(r[0], r[1], r[2], r[3], uiInfo.uiDC.Assets.crosshairDotShader, color, clip ? &clipRect : NULL);
+            } else {
+                SM_Fill(r[0], r[1], r[2], r[3], color, clip ? &clipRect : NULL);
+            }
         }
     }
 }
@@ -1230,7 +1235,8 @@ void UI_CustomCrosshair_DrawPx(float cx, float cy, float unitScale) {
         for (i = 0; i < geo.count[pass]; i++) {
             const float* r = geo.rect[pass][i];
 
-            trap_R_DrawStretchPic(r[0], r[1], r[2], r[3], 0, 0, 0, 0, uiInfo.uiDC.whiteShader);
+            trap_R_DrawStretchPic(r[0], r[1], r[2], r[3], 0, 0, 1, 1,
+                                  CH_IsDotPass(pass) ? uiInfo.uiDC.Assets.crosshairDotShader : uiInfo.uiDC.whiteShader);
         }
     }
     trap_R_SetColor(NULL);

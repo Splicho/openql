@@ -209,6 +209,7 @@ void AssetCache(void) {
     for (int n = 1; n < NUM_CROSSHAIRS; n++) {
         uiInfo.uiDC.Assets.crosshairShader[n] = trap_R_RegisterShaderNoMip(va("gfx/2d/crosshair%i", n));
     }
+    uiInfo.uiDC.Assets.crosshairDotShader = trap_R_RegisterShaderNoMip(CROSSHAIR_DOT_IMAGE);
 
     {
         fileHandle_t f;

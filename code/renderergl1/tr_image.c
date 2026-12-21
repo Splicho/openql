@@ -727,7 +727,7 @@ image_t *R_CreateImage( const char *name, const char *name2, byte *pic, int widt
 		image->flags |= IMGFLAG_NO_COMPRESSION | IMGFLAG_NOSCALE;
 	}
 
-	if ( !Q_stricmpn( image->imgName, "webui/", 6 ) || !Q_stricmpn( image->imgName, "ui/ioql/", 8 ) ) {
+	if ( ( flags & IMGFLAG_UI ) || !Q_stricmpn( image->imgName, "webui/", 6 ) || !Q_stricmpn( image->imgName, "ui/ioql/", 8 ) ) {
 		image->flags = ( image->flags & ~IMGFLAG_PICMIP ) | IMGFLAG_UI | IMGFLAG_MIPMAP | IMGFLAG_NOSCALE |
 			IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION;
 	}
@@ -792,8 +792,8 @@ image_t *R_CreateImage( const char *name, const char *name2, byte *pic, int widt
 		if ( textureFilterAnisotropic )
 			qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 1 );
 
-		qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, ( image->flags & IMGFLAG_NEAREST ) ? GL_NEAREST : GL_LINEAR );
-		qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, ( image->flags & IMGFLAG_NEAREST ) ? GL_NEAREST : GL_LINEAR );
+		qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	}
 
 	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, glWrapClampMode );
@@ -1377,6 +1377,13 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 		}
 	}
 
+	if ( !Q_stricmp( name, CROSSHAIR_DOT_IMAGE ) ) {
+		pic = R_MakeRoundCrosshair( qfalse, &width, &height );
+		image = R_CreateImage( name, NULL, pic, width, height, flags );
+		ri.Free( pic );
+		return image;
+	}
+
 	blur = strstr( name, "@blur" );
 	{
 		int64_t start = ri.Microseconds();
@@ -1400,7 +1407,9 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 	r_imageCount++;
 
 	if ( R_IsStockCrosshair11( name, pic, width, height ) ) {
-		flags = ( flags & ~( IMGFLAG_MIPMAP | IMGFLAG_PICMIP ) ) | IMGFLAG_NEAREST | IMGFLAG_NO_COMPRESSION;
+		ri.Free( pic );
+		pic = R_MakeRoundCrosshair( qtrue, &width, &height );
+		flags |= IMGFLAG_UI;
 	} else if ( tr.mapLoading && r_mapGreyScale->value > 0 ) {
 		byte *img;
 		int i;
