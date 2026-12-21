@@ -4,22 +4,29 @@
 // cc -DCGAME -DARCH_STRING='"x86_64"' -O1 -ffunction-sections -fdata-sections
 //    -Wl,--gc-sections tests/pp_visuals.c code/qcommon/q_math.c -lm -o pp_visuals
 #include "../code/cgame/cg_players.c"
+#include "../code/cgame/cg_weapons.c"
 #include <assert.h>
 #include <stdio.h>
 cg_t cg;
 cgs_t cgs;
+vmCvar_t cg_lightningStyle, cg_lightningOpacity, cg_enemyLightningOpacity;
 #define PP_RANGE(name, value, low, high) vmCvar_t pp_##name = {.integer = (int)(value)};
 #define PP_STRING(name, value) vmCvar_t pp_##name;
 #include "../code/cgame/pp_cvars.h"
 #undef PP_RANGE
 #undef PP_STRING
-static int quads, total;
+static int quads, total, expectedAlpha, beams;
+void trap_R_AddRefEntityToScene(const refEntity_t *beam) {
+    assert(beam->customShader);
+    ++beams;
+}
 void trap_R_AddPolysToScene(qhandle_t shader, int n, const polyVert_t *v, int count) {
     assert(shader && n == 4 && count <= 36);
     for (int i = 0; i < n * count; ++i) {
         assert(isfinite(v[i].xyz[0]) && isfinite(v[i].xyz[1]) && isfinite(v[i].xyz[2]));
         assert(v[i].modulate[0] == 0x88 && v[i].modulate[1] == 0x66 && v[i].modulate[2] == 0x44);
         assert(v[i].modulate[3] >= 1 && v[i].modulate[3] <= 255);
+        if (expectedAlpha) assert(v[i].modulate[3] == expectedAlpha);
     }
     quads += count;
     total += count;
@@ -96,13 +103,58 @@ int main(void) {
         assert(legs.customShader && torso.customShader && head.customShader);
         assert(legs.shaderRGBA[0] == 0x88 && torso.shaderRGBA[1] == 0x66 && head.shaderRGBA[2] == 0x44);
     }
+    refEntity_t beam = {0};
+    beam.origin[0] = beam.oldorigin[0] = 1;
+    beam.oldorigin[1] = 100;
+    cgs.gametype = GT_TEAM;
+    cgs.clientinfo[0].team = cgs.clientinfo[2].team = TEAM_RED;
+    cgs.clientinfo[1].team = TEAM_BLUE;
+    cg_lightningOpacity.value = 0.5f;
+    for (int i = 0; i < NUM_LIGHTNING_SHADERS; ++i) {
+        cgs.media.lightningShader[i] = 10 + i;
+        cgs.media.lightningFadedShader[i] = 30 + i;
+    }
+    for (int style = 1; style <= 14; ++style) {
+        int index = style == 6 ? 3 : style > 6 ? style - 2 : style - 1;
+        cg_lightningStyle.integer = style;
+        cg_enemyLightningOpacity.value = 0;
+        beams = 0;
+        CG_DrawLightningBeam(&beam, 1);
+        assert(!beams);
+        cg_enemyLightningOpacity.value = 0.1f;
+        CG_DrawLightningBeam(&beam, 1);
+        assert(beams == 1 && beam.customShader == 30 + index && beam.shaderRGBA[3] == 25);
+        CG_DrawLightningBeam(&beam, 2);
+        assert(beams == 2 && beam.customShader == 10 + index);
+        cg_enemyLightningOpacity.value = 1;
+        CG_DrawLightningBeam(&beam, 1);
+        assert(beams == 3 && beam.customShader == 10 + index);
+        CG_DrawLightningBeam(&beam, 0);
+        if (style == 6) assert(beams == 3);
+        else assert(beams == 4 && beam.customShader == 30 + index && beam.shaderRGBA[3] == 127);
+    }
     for (int style = 2; style <= 4; ++style) {
-        vec3_t a = {1, 0, 0}, b = {1, 100, 0};
+        int layers = style == 4 ? 1 : 2;
         pp_beam.integer = style;
         quads = 0;
-        CG_PPDrawBeam(a, b);
-        assert(quads == (style == 4 ? 1 : 2));
+        cg_enemyLightningOpacity.value = 0;
+        CG_DrawLightningBeam(&beam, 1);
+        assert(!quads);
+        pp_beamOpacity.integer = 100;
+        cg_enemyLightningOpacity.value = 0.1f;
+        expectedAlpha = 25;
+        CG_DrawLightningBeam(&beam, 1);
+        assert(quads == layers);
+        pp_beamOpacity.integer = 50;
+        expectedAlpha = 12;
+        CG_DrawLightningBeam(&beam, 1);
+        expectedAlpha = 127;
+        CG_DrawLightningBeam(&beam, 2);
+        expectedAlpha = 63;
+        CG_DrawLightningBeam(&beam, 0);
+        assert(quads == 4 * layers);
     }
+    expectedAlpha = 0;
     ppShadow_t s = {0};
     s.decal.count = 1;
     s.decal.sizes[0] = 4;
@@ -122,7 +174,7 @@ int main(void) {
     cent.lerpOrigin[0] += 2;
     assert(!PP_ReplayShadow(&s, &cent));
     printf("PASS %d quads, guides off by default, 5 remote/local/demo styles, skipped self/dead/invisible, "
-           "3 materials, 3 beam styles, shadow invalidation\n",
+           "3 materials, opacity for 14 game and 3 ++ beam styles, shadow invalidation\n",
            total);
     return 0;
 }

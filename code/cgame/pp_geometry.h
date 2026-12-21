@@ -33,9 +33,9 @@ static void PP_Ribbon(polyVert_t *v, const vec3_t start, const vec3_t end,
     PP_SetQuad(v, a, b, c, d, color, alpha);
 }
 
-void CG_PPDrawBeam(const vec3_t start, const vec3_t end) {
+void CG_PPDrawBeam(const vec3_t start, const vec3_t end, float opacity) {
     polyVert_t verts[4];
-    int alpha = pp_beamOpacity.integer * 255 / 100;
+    int alpha = (int)(opacity * pp_beamOpacity.integer * 255.0f / 100.0f);
     float halfWidth = pp_beamWidth.value * 0.5f;
     if (alpha <= 0) return;
     if (pp_beam.integer != 4 && ppVisual.glow) {

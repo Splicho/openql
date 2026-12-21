@@ -11,6 +11,6 @@ typedef struct {
 } ppDecal_t;
 
 void CG_PPShadowMark(const vec3_t origin, const vec3_t normal, float yaw, float fade, ppDecal_t *cache);
-void CG_PPDrawBeam(const vec3_t start, const vec3_t end);
+void CG_PPDrawBeam(const vec3_t start, const vec3_t end, float opacity);
 
 #endif
