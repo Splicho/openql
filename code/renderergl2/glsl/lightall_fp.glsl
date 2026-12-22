@@ -46,8 +46,6 @@ uniform vec4      u_CubeMapInfo;
 
 uniform int       u_AlphaTest;
 
-#endif
-
 #if defined(USE_WETNESS)
 // FX-42: wet surfaces (r_wetness).  The wetness of each pixel, made from the
 // blood stains and the water splashes over the prepass depth (tr_fluid.c):
@@ -61,6 +59,8 @@ float Wetness()
 		return 0.0;
 	return clamp(texture2D(u_WetMap, gl_FragCoord.xy * r_FBufScale).r * u_WetParams.y, 0.0, 1.0);
 }
+#endif
+
 varying vec4      var_TexCoords;
 
 varying vec4      var_Color;
