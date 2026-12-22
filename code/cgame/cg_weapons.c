@@ -2357,7 +2357,7 @@ void CG_MissileHitPlayer(int weapon, vec3_t origin, vec3_t dir, int entityNum) {
 
         VectorNegate(dir, shot);
         for (i = 0; i < 2; i++) {
-            CG_BloodSplatEffectDir(origin, shot, entityNum);
+            CG_BloodSplatEffect(origin, entityNum);
         }
         if (cg_impactSparks.integer) {
             vec3_t vel = { 0, 0, cg_impactSparksVelocity.value };
@@ -2707,7 +2707,7 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
                 VectorNormalize(shot);
             }
             for (i = 0; i < 2; i++) {
-                CG_BloodSplatEffectDir(end, shot, fleshEntityNum);
+                CG_BloodSplatEffect(end, fleshEntityNum);
             }
             if (cg_impactSparks.integer) {
                 vec3_t vel = { 0, 0, cg_impactSparksVelocity.value };
