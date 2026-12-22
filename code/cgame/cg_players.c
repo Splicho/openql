@@ -2091,16 +2091,16 @@ qboolean CG_PlayerUsesEnemyColors(int clientNum) {
     return useEnemy;
 }
 
+static float CG_DeadBodyDarkenFrac(centity_t* cent);
+static void CG_DeadBodyBlend(refEntity_t* ent, float f, int scale);
+static void CG_PlayerLiveColors(qboolean useEnemy, int scale, refEntity_t* legs, refEntity_t* torso, refEntity_t* head);
+
 static qboolean CG_PlayerTeamSkins(centity_t* cent, refEntity_t* legs, refEntity_t* torso, refEntity_t* head) {
     qboolean useEnemy;
     int scale;
     vmCvar_t *legsColor, *torsoColor, *headColor;
 
     useEnemy = CG_PlayerUsesEnemyColors(cent->currentState.clientNum);
-
-static float CG_DeadBodyDarkenFrac(centity_t* cent);
-static void CG_DeadBodyBlend(refEntity_t* ent, float f, int scale);
-static void CG_PlayerLiveColors(qboolean useEnemy, int scale, refEntity_t* legs, refEntity_t* torso, refEntity_t* head);
 
     scale = 1;
     if (trap_Cvar_VariableValue("r_colorCorrectActive") == 0) {

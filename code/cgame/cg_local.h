@@ -2337,6 +2337,7 @@ void CG_ImpactDebrisInit(void);
 void CG_ImpactDebrisShutdown(void);
 void CG_ImpactDebrisTest_f(void);
 void CG_ImpactDebrisProfile_f(void);
+qboolean CG_LightFxAmbient(const vec3_t origin, float radius, float r, float g, float b, qboolean area);
 qboolean CG_LightFxDebris(const vec3_t origin, const vec3_t* from, int numFrom, float radius, const vec3_t color);
 // cg_lightfx.c
 qboolean CG_LightFxImpact(int weapon, const vec3_t origin, const vec3_t dir, const float* railColor);
