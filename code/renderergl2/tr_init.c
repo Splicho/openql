@@ -1114,8 +1114,8 @@ The film look, depth of field and water refraction each rewrite the finished
 scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
-    return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_ao->integer || (r_taa && r_taa->integer);
-           (r_contactShadows && r_contactShadows->integer) ||
+    return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_ao->integer ||
+           (r_taa && r_taa->integer) || (r_contactShadows && r_contactShadows->integer) || (r_ssgi && r_ssgi->integer);
 }
 
 void R_Register(void) {
