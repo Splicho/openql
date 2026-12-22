@@ -287,7 +287,7 @@ void R_SetupEntityLighting(const trRefdef_t* refdef, trRefEntity_t* ent) {
 
     // the light beams of the map it stands in (tr_beams.c), along the light
     // grid's direction; none on a player the viewer cannot see (cg_occludedFx)
-    if (!(refdef->rdflags & RDF_NOWORLDMODEL) && !(ent->e.renderfx & RF_OCCLUDED))
+    if (!(refdef->rdflags & RDF_NOWORLDMODEL))
         R_BeamLightsEntity(refdef, lightOrigin, ent->lightDir, ent->ambientLight, ent->directedLight);
 
     d = VectorLength(ent->directedLight);
