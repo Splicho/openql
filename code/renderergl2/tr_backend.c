@@ -957,12 +957,10 @@ const void* RB_DrawSurfs(const void* data) {
             // the depth their soft fade reads is copied before them
             int end = opaque < 0 ? cmd->numDrawSurfs : opaque;
 
-            RB_RenderSurfsWithCaustics(cmd->drawSurfs, beams);
+            RB_RenderDrawSurfList(cmd->drawSurfs, beams);
             RB_SoftSpritesMidScene(cmd->drawSurfs + beams, cmd->numDrawSurfs - beams);
             RB_RenderDrawSurfList(cmd->drawSurfs + beams, end - beams);
             if (end < cmd->numDrawSurfs) {
-                RB_FluidMidScene();
-                RB_SmokeMidScene();
                 RB_RenderDrawSurfList(cmd->drawSurfs + end, cmd->numDrawSurfs - end);
             }
             RB_SoftSpritesEndView();
