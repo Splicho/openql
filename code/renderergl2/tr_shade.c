@@ -1010,12 +1010,15 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
 
         GLSL_BindProgram(sp);
 
+        if (!backEnd.depthFill) {
             if (pStage->glslShaderGroup == tr.lightallShader)
                 RB_SetWetParams(sp, RB_WetStage(input, pStage));
         } else if (backEnd.ssrFill) {
             // the material pass reads the same mask: the reflection is as sharp
             // as lightall makes the surface
             RB_SetWetParams(sp, R_WetnessActive());
+        }
+
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
         GLSL_SetUniformVec3(sp, UNIFORM_LOCALVIEWORIGIN, backEnd.or.viewOrigin);

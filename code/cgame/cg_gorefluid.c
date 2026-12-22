@@ -986,6 +986,55 @@ static void CG_GoreFluidDraw(const gfDrop_t* d) {
     trap_R_AddRefEntityToScene(&re);
 }
 
+// Keep far, off-screen settled drops on the lower-frequency simulation path.
+static qboolean CG_GoreSphereInView(const vec3_t origin, float radius) {
+    static int frame = -1, numPlanes;
+    static vec3_t normal[4], org, axis0;
+    static float dist[4], fovX, fovY;
+    int i;
+
+    if (frame != cg.clientFrame || !VectorCompare(org, cg.refdef.vieworg) ||
+        !VectorCompare(axis0, cg.refdef.viewaxis[0]) || fovX != cg.refdef.fov_x || fovY != cg.refdef.fov_y) {
+        float xs, xc, ys, yc;
+
+        frame = cg.clientFrame;
+        VectorCopy(cg.refdef.vieworg, org);
+        VectorCopy(cg.refdef.viewaxis[0], axis0);
+        fovX = cg.refdef.fov_x;
+        fovY = cg.refdef.fov_y;
+        numPlanes = 4;
+        if (cg.snap) {
+            for (i = 0; i < cg.snap->numEntities; i++) {
+                if (cg.snap->entities[i].eType == ET_PORTAL) {
+                    numPlanes = 0;
+                    break;
+                }
+            }
+        }
+        if (fovX <= 0.0f || fovX >= 179.0f || fovY <= 0.0f || fovY >= 179.0f) {
+            numPlanes = 0;
+        }
+        xs = (float)sin(DEG2RAD(fovX * 0.5f));
+        xc = (float)cos(DEG2RAD(fovX * 0.5f));
+        ys = (float)sin(DEG2RAD(fovY * 0.5f));
+        yc = (float)cos(DEG2RAD(fovY * 0.5f));
+        for (i = 0; i < 4; i++) {
+            const float* side = cg.refdef.viewaxis[i < 2 ? 1 : 2];
+            float s = i < 2 ? xs : ys, c = i < 2 ? xc : yc;
+
+            VectorScale(cg.refdef.viewaxis[0], s, normal[i]);
+            VectorMA(normal[i], (i & 1) ? -c : c, side, normal[i]);
+            dist[i] = DotProduct(org, normal[i]);
+        }
+    }
+    for (i = 0; i < numPlanes; i++) {
+        if (DotProduct(origin, normal[i]) - dist[i] < -(radius + 8.0f)) {
+            return qfalse;
+        }
+    }
+    return qtrue;
+}
+
 void CG_AddGoreFluid(void) {
     int i, t, step;
     float dt;
@@ -1011,7 +1060,7 @@ void CG_AddGoreFluid(void) {
             continue;
         }
         if (d->state == GF_STUCK && DistanceSquared(d->pos, cg.refdef.vieworg) > GF_LAZY_DIST * GF_LAZY_DIST &&
-            !CG_SphereInView(d->pos, d->radius + 8.0f)) {
+            !CG_GoreSphereInView(d->pos, d->radius + 8.0f)) {
             // stuck, far enough and out of view: it moves in GF_LAZY steps
             // of game time, waiting for one's worth
             if (cg.time - d->simTime < GF_LAZY) {

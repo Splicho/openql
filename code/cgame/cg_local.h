@@ -2316,6 +2316,7 @@ void CG_GoreFluidMark(const vec3_t origin, const vec3_t normal, float radius, in
 qboolean CG_GoreFluidOn(void);
 qboolean CG_GoreStainLayerOn(void);
 void CG_GoreFluidClear(void);
+int CG_GoreNextBit(const unsigned int* bits, int words, int i);
 double CG_GoreMicroseconds(void);
 qboolean CG_GoreFluidMistAllowed(const vec3_t origin);
 void CG_GoreStatsBurst(double us);

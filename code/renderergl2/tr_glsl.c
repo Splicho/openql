@@ -1689,7 +1689,6 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.filmShader);
     GLSL_DeleteGPUShader(&tr.dofShader);
     GLSL_DeleteGPUShader(&tr.refractShader);
-    GLSL_DeleteGPUShader(&tr.shockwaveShader);
     for (i = 0; i < SSRDEF_COUNT; i++)
         GLSL_DeleteGPUShader(&tr.ssrGbufferShader[i]);
     for (i = 0; i < 4; i++)
