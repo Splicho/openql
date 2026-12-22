@@ -94,6 +94,7 @@ typedef enum {
     // (origin, radius, oldframe: weapon), 6 a rail shot (origin to
     // oldorigin, radius).
     RT_SMOKE,
+    RT_HEATVOLUME,
 
     RT_MAX_REF_ENTITY_TYPE
 } refEntityType_t;

@@ -82,7 +82,7 @@ typedef struct dlight_s {
     int additive;
 } dlight_t;
 
-// A box of hot air over lava (RT_SHOCKWAVE, frame 2): see tr_heathaze.c.
+// A box of hot air over lava (RT_HEATVOLUME): see tr_heathaze.c.
 #define MAX_HEATVOLUMES 16
 
 typedef struct {
@@ -918,7 +918,6 @@ typedef struct srfEdgeChip_s {
     struct msurface_s** partners;  // surfaces sharing a chipped edge with this one
     int numPartners;
     int drawnView;  // tr.viewCount when drawn chipped
-    vec3_t bounds[2];  // bounds of the surface including chips
     vec3_t bounds[2];  // of the surface, with the chips (r_caustics picks surfaces by it)
 } srfEdgeChip_t;
 

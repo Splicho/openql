@@ -1364,8 +1364,7 @@ void GLSL_InitGPUShaders(void) {
         numEtcShaders++;
     }
 
-    /* heat haze over lava: optional in the same way */
-    if (r_heatHaze->integer) {
+    /*
     the water caustic pass (r_caustics): always built (three small programs),
     so it switches on without a restart
     */
@@ -1400,7 +1399,8 @@ void GLSL_InitGPUShaders(void) {
         numEtcShaders++;
     }
 
-    /*
+    /* heat haze over lava: optional in the same way */
+    if (r_heatHaze->integer) {
         attribs = ATTR_POSITION | ATTR_TEXCOORD;
         extradefines[0] = '\0';
 

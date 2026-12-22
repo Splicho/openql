@@ -946,7 +946,7 @@ grouped by the height of their surface, each group is drawn onto a grid of
 cells over its footprint, and the covered cells are cut into as few
 rectangles as a greedy scan finds. Each rectangle rises from the lava up to
 cg_lavaHeatHeight, or to the ceiling above it. Every frame the boxes nearest
-the camera go to the renderer as RT_SHOCKWAVE refEntities with frame 2: it
+the camera go to the renderer as RT_HEATVOLUME refEntities: it
 bends the view through them (r_heatHaze) and fills them with smoke lit from
 below (cg_lavaSmoke).
 =============================================================================
@@ -1189,7 +1189,7 @@ static void Amb_AddHeatVolumes(void) {
         refEntity_t re;
 
         memset(&re, 0, sizeof(re));
-        re.reType = RT_SHOCKWAVE;
+        re.reType = RT_HEATVOLUME;
         re.frame = 2;
         VectorCopy(v->mins, re.origin);
         VectorCopy(v->maxs, re.oldorigin);

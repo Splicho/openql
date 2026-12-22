@@ -4001,10 +4001,6 @@ static void CG_FX_LoopSound (void)
 	}
 }
 
-		{ "tumble", offsetof(fxParticleDef_t, tumble) },
-		{ "flake", offsetof(fxParticleDef_t, flake) },
-		{ "curl", offsetof(fxParticleDef_t, curl) },
-		{ "cool", offsetof(fxParticleDef_t, cool) },
 /*
 particle [{ settings }]
 
@@ -4065,6 +4061,10 @@ static const char *CG_FX_Particle (const char *script)
 		{ "flat", offsetof(fxParticleDef_t, flat) },
 		{ "school", offsetof(fxParticleDef_t, school) },
 		{ "flee", offsetof(fxParticleDef_t, flee) },
+		{ "tumble", offsetof(fxParticleDef_t, tumble) },
+		{ "flake", offsetof(fxParticleDef_t, flake) },
+		{ "curl", offsetof(fxParticleDef_t, curl) },
+		{ "cool", offsetof(fxParticleDef_t, cool) },
 	};
 	fxParticleDef_t def;
 	char token[MAX_QPATH];

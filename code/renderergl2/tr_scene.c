@@ -142,10 +142,10 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
     if (!tr.registered) {
         return;
     }
+    if (ent->reType == RT_HEATVOLUME) {
+        R_AddHeatVolume(ent);
         return;
     }
-    if (ent->reType == RT_SHOCKWAVE && ent->frame == 2) {
-        R_AddHeatVolume(ent);
     if (ent->reType == RT_SMOKE) {
         R_SmokeAddEvent(ent);
         return;

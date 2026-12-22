@@ -23,7 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // Heat over lava: the air shimmers, and a murky smoke hangs over it.
 //
 // The game finds the lava of the map and sends a box of hot air over each
-// pool every frame, as an RT_SHOCKWAVE refEntity with frame 2 (see
+// pool every frame, as an RT_HEATVOLUME refEntity (see
 // tr_types.h): the pool's footprint, the height of its surface, how high
 // the heat reaches, and how strong the shimmer and how thick the smoke are.
 // Nothing is drawn for it; the boxes travel to the back end with the scene
@@ -108,7 +108,7 @@ void R_HeatHazeShutdown(void) {
 }
 
 /*
-Called for an RT_SHOCKWAVE refEntity with frame 2 in place of adding it to
+Called for an RT_HEATVOLUME refEntity in place of adding it to
 the scene.
 */
 void R_AddHeatVolume(const refEntity_t* ent) {
