@@ -479,6 +479,14 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_impactMarkTime", "milliseconds those marks stay"},
     {"cg_brassTime", "milliseconds spent shells stay; 0 drops none"},
     {"cg_bubbleTrail", "bubble trails under water"},
+    {"cg_ambientParticles", "dust motes that catch the light, and embers over lava and flames\n"
+                            HV("0") "Off\n"
+                            HV("1") "Always\n"
+                            HV("2") "Only while playing back demos"},
+    {"cg_ambientParticleDensity", "how many ambient particles float around the camera, 1 is the default"},
+    {"cg_ambientParticleSize", "size of the ambient particles, 1 is the default"},
+    {"cg_ambientParticleBrightness", "brightness of the ambient particles, 1 is the default"},
+    {"cg_ambientEmbers", "sparks rising from lava and flames while ambient particles are on"},
     {"cg_impactSparks", "sparks where bullets hit"},
     {"cg_impactSparksLifetime", "milliseconds the impact sparks last"},
     {"cg_impactSparksSize", "size of the impact sparks"},
@@ -875,6 +883,7 @@ static const cvarHelp_t cvarHelp[] = {
                        HV("8") "Turns the sound back on"},
     {"cl_videoFrameRate", "frames per second of the " HC("video") " command"},
     {"cl_videoCrf", "quality of the " HC("video") " command with ffmpeg: lower is better and larger, 16 looks the same as the game"},
+    {"cl_aviPipeFormat", "ffmpeg output options of the " HC("video") " command, empty for libx264 at " HC("cl_videoCrf")},
     {"cl_aviMotionJpeg", "captures video as motion JPEG"},
     {"cl_forceavidemo", "plays demos at " HC("cl_videoFrameRate") " while capturing video"},
     {"cl_conXOffset", "moves the console text right, in pixels"},
@@ -1121,6 +1130,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"color2", "your second colour: it tints the rings of your rail trail"},
     {"com_crashed", "set by the game: 1 when the last run did not quit properly"},
     {"com_ignoreCrash", "1 skips the safe mode question after a run that did not quit properly"},
+    {"com_headless", "1 runs without a window for unattended renders: draws offscreen at the set size, answers dialogs on its own; Linux only, set at startup"},
     {"com_basegame", "folder the game takes its files from; read when the game starts"},
     {"com_blood", "blood effects"},
     {"com_cameraMode", "hides your player and your weapon, to film with the camera"},
@@ -1175,7 +1185,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"r_customPixelAspect", "shape of the pixel for " HC("r_mode") " -1; 1 is square"},
     {"r_dlightSaturation", "colour of the dynamic lights; 1 is the full colour and 0 is grey"},
     {"r_mapOverBrightCap", "brightest the map's lighting is allowed to get"},
-    {"r_maxQueuedFrames", "frames the card may have queued; 0 leaves it to the driver, as retail does"},
+    {"r_maxQueuedFrames", "frames the card may have queued; 0 leaves it to the driver, as retail does (headless, where the swap never waits: as many as r_videoReadbackBuffers, 3 to 4)"},
     {"r_prefetchTextures", "the map's textures are decoded on the workers ahead of time; 0 loads them one by one"},
     {"r_preferOpenGLES", "uses OpenGL ES\n"
                          HV("-1") "Only where the system has no other\n"

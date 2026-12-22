@@ -1465,6 +1465,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
   $(B)/renderergl2/tr_softsprites.o \
+  $(B)/renderergl2/tr_smoke.o \
   $(B)/renderergl2/tr_sky.o \
   $(B)/renderergl2/tr_dlightvol.o \
   $(B)/renderergl2/tr_surface.o \
@@ -1502,6 +1503,12 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowfill_vp.o \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
+  $(B)/renderergl2/glsl/smoke_composite_fp.o \
+  $(B)/renderergl2/glsl/smoke_fullscreen_vp.o \
+  $(B)/renderergl2/glsl/smoke_march_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_vp.o \
+  $(B)/renderergl2/glsl/smoke_sim_cp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
   $(B)/renderergl2/glsl/dlightvol_fp.o \
   $(B)/renderergl2/glsl/dlightvol_vp.o \
@@ -1961,12 +1968,15 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_impactdebris.o \
   $(B)/$(BASEGAME)/cgame/cg_lightfx.o \
   $(B)/$(BASEGAME)/cgame/cg_occlusion.o \
+  $(B)/$(BASEGAME)/cgame/cg_eventfx.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_smoke.o \
+  $(B)/$(BASEGAME)/cgame/cg_ambient.o \
   $(B)/$(BASEGAME)/cgame/cg_players.o \
   $(B)/$(BASEGAME)/cgame/cg_playerstate.o \
   $(B)/$(BASEGAME)/cgame/cg_predict.o \

@@ -895,6 +895,7 @@ static int CG_CalcViewValues(void) {
         CG_FreeCamera();
     }
 
+
     AnglesToAxis(cg.refdefViewAngles, cg.refdef.viewaxis);
 
     if (cg.hyperspace) {
@@ -1111,7 +1112,13 @@ static void CG_AutoAction(void) {
 }
 
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback) {
-    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000);
+    // a seek that prewarms the missile smoke walks the last seconds before
+    // its target in short steps: as quiet as any other seek.  Most of those
+    // frames (cl_demoPrewarming 2) only run the smoke and draw nothing.
+    float prewarming = demoPlayback && cg_smoke.integer > 0 ? trap_Cvar_VariableValue("cl_demoPrewarming") : 0.0f;
+
+    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000 || prewarming > 0.0f);
+    cg.prewarmSimulate = prewarming >= 2.0f;
     cg.time = serverTime;
     cg.demoPlayback = demoPlayback;
 
@@ -1180,8 +1187,11 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     if (!cg.hyperspace) {
         CG_AddPacketEntities();
+        CG_SmokeAddInteractions();
+        CG_MuzzleSmokeShowcase();
         CG_AddMarks();
         CG_AddParticles();
+        CG_AddAmbientParticles();
         CG_AddLocalEntities();
         CG_LightningFxFrame();
         CG_AddRailStyles();
@@ -1244,7 +1254,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     CG_DrawActive(stereoView);
 
-    CG_DrawBotHud();
+    if (!cg.prewarmSimulate) {
+        CG_DrawBotHud();
+    }
 
     CG_DemoCursorFrame();
 

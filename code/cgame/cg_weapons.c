@@ -399,6 +399,8 @@ void CG_RailTrail(clientInfo_t* ci, vec3_t start, vec3_t end) {
     localEntity_t* le;
     refEntity_t* re;
 
+    CG_SmokeRail(start, end);
+
     VectorSubtract(end, start, temp);
     VectorNormalize(temp);
     if (CG_FX_RunRailScript(EffectScripts.weapons[WP_RAILGUN].trailScript, ci, start, end)) {
@@ -610,6 +612,7 @@ static void CG_RocketTrail(centity_t* ent, const weaponInfo_t* wi) {
     localEntity_t* smoke;
     float trailRadius;
     vec3_t leadOffset;
+    int smokeMode;
 
     trailRadius = wi->trailRadius;
 
@@ -617,7 +620,10 @@ static void CG_RocketTrail(centity_t* ent, const weaponInfo_t* wi) {
     up[1] = 0;
     up[2] = 0;
 
-    step = 50;
+    // lit and volumetric smoke (cg_smoke 1 and 2) take puffs twice as often:
+    // the renderer joins them into a continuous trail
+    smokeMode = CG_SmokeMode();
+    step = smokeMode ? 25 : 50;
 
     es = &ent->currentState;
     startTime = ent->trailTime;
@@ -657,6 +663,15 @@ static void CG_RocketTrail(centity_t* ent, const weaponInfo_t* wi) {
     for (; t <= ent->trailTime; t += step) {
         BG_EvaluateTrajectory(&es->pos, t, lastPos);
         VectorAdd(lastPos, leadOffset, lastPos);
+
+        if (smokeMode) {
+            vec3_t velocity;
+
+            BG_EvaluateTrajectoryDelta(&es->pos, t, velocity);
+            CG_SmokeTrailPuff(lastPos, velocity, t, wi->wiTrailTime, trailRadius, es->number,
+                              wi->missileTrailFunc == CG_RocketTrail ? SMOKE_TRAIL_ROCKET : SMOKE_TRAIL_GRENADE);
+            continue;
+        }
 
         smoke = CG_SmokePuff(lastPos, up,
                              trailRadius,
@@ -1338,6 +1353,10 @@ static void CG_LightningBolt(centity_t* cent, vec3_t origin) {
 
     VectorCopy(trace.endpos, beam.oldorigin);
 
+    if (trace.entityNum < MAX_CLIENTS && trace.fraction < 1.0f) {
+        CG_EventFxLightningHit(cent->currentState.number, trace.entityNum, trace.endpos, forward);
+    }
+
     VectorCopy(origin, beam.origin);
 
     // the styles past the Quake Live ones (15 and up) when the renderer
@@ -1644,6 +1663,9 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
     // Weapon effects (cg_weaponfx.c): blade discs, heat, spin glow.
     CG_WeaponFxPlayerWeapon(cent, ps, weaponNum, &gun, weapon->barrelModel ? &barrel : NULL,
                             weapon->barrelModel ? angles[ROLL] : 0.0f);
+    // smoke out of the gun's openings after it fired
+    CG_MuzzleSmoke(cent, &gun, weapon->barrelModel ? &barrel : NULL, weaponNum, ps != NULL);
+
     if (weapon->ammoModel && !cent->pe.lightningFiring && weaponNum == WP_GRAPPLING_HOOK) {
         memset(&barrel, 0, sizeof(barrel));
         VectorCopy(parent->lightingOrigin, barrel.lightingOrigin);
@@ -2213,6 +2235,8 @@ void CG_FireWeapon(centity_t* cent) {
         CG_Error("CG_FireWeapon: ent->weapon >= WP_NUM_WEAPONS");
         return;
     }
+    // the gun smokes whatever draws its flash
+    cent->muzzleSmokeTime = cg.time;
     if (ent->weapon < WP_MAX_NUM_WEAPONS_ALL_PROTOCOLS &&
         CG_FX_RunScript(EffectScripts.weapons[ent->weapon].fireScript, cent, cent->lerpOrigin, NULL, NULL)) {
         return;
@@ -2282,6 +2306,19 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
         } else {
             lightFx = CG_LightFxImpact(weapon, origin, dir, NULL);
         }
+    }
+
+    CG_SmokeExplosion(weapon, origin);
+
+    if (soundType != IMPACTSOUND_FLESH) {
+        vec3_t railColor;
+        qboolean haveColor = qfalse;
+
+        if (weapon == WP_RAILGUN && clientNum >= 0 && clientNum < MAX_CLIENTS) {
+            haveColor = CG_GetRailColorFloat(&cgs.clientinfo[clientNum], railColor, NULL);
+        }
+        CG_EventFxImpact(weapon, clientNum, origin, dir, (qboolean)(soundType == IMPACTSOUND_METAL),
+                         haveColor ? railColor : NULL);
     }
 
     if (weapon >= 0 && weapon < WP_MAX_NUM_WEAPONS_ALL_PROTOCOLS &&
@@ -2478,7 +2515,10 @@ void CG_MissileHitPlayer(int weapon, vec3_t origin, vec3_t dir, int entityNum) {
         return;
     }
     if (entityNum != cg.snap->ps.clientNum) {
+        vec3_t shot;
         int i;
+
+        VectorNegate(dir, shot);
         for (i = 0; i < 2; i++) {
             CG_BloodSplatEffect(origin, entityNum);
         }
@@ -2546,6 +2586,9 @@ static void CG_ShotgunPellet(vec3_t start, vec3_t end, int skipNum) {
     } else {
         CG_Trace(&tr, start, NULL, NULL, end, skipNum, MASK_SHOT);
     }
+
+    // the pellet's thin smoke trail, from the gun to where it hit
+    CG_ShotSmoke(skipNum, WP_SHOTGUN, start, tr.endpos);
 
     sourceContentType = CG_PointContents(start, 0);
     destContentType = CG_PointContents(tr.endpos, 0);
@@ -2633,7 +2676,8 @@ void CG_ShotgunFire(entityState_t* es) {
     int contents;
 
     CG_ShotgunPattern(es->pos.trBase, es->origin2, es->eventParm, es->otherEntityNum);
-    if (cg_smoke_SG.integer) {
+    // the muzzle smoke of cg_muzzleSmoke stands for the classic puff
+    if (cg_smoke_SG.integer && !CG_MuzzleSmokeActive()) {
     CG_WeaponFxShotgun(es);
         contents = CG_PointContents(es->pos.trBase, 0);
         if (!(contents & CONTENTS_WATER) && cgs.glconfig.hardwareType != GLHW_RAGEPRO) {
@@ -2782,6 +2826,12 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
     int sourceContentType, destContentType;
     vec3_t start;
 
+    // the bullet's thin smoke trail, from the shooter's gun
+    if (sourceEntityNum >= 0 && sourceEntityNum < MAX_GENTITIES && CG_CalcMuzzlePoint(sourceEntityNum, start)) {
+        int weapon = sourceEntityNum == cg.snap->ps.clientNum ? cg.snap->ps.weapon : cg_entities[sourceEntityNum].currentState.weapon;
+        CG_ShotSmoke(sourceEntityNum, weapon, start, end);
+    }
+
     if (flesh && CG_FX_RunImpactScript(EffectScripts.weapons[WP_MACHINEGUN].impactFleshScript, NULL, end, normal)) {
         return;
     }
@@ -2816,7 +2866,15 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
 
     if (fleshEntityNum != ENTITYNUM_WORLD) {
         if (fleshEntityNum != cg.snap->ps.clientNum) {
+            vec3_t shot, from;
             int i;
+
+            // Away from the shooter; straight up if we cannot tell where it is.
+            VectorClear(shot);
+            if (sourceEntityNum >= 0 && sourceEntityNum < MAX_GENTITIES && CG_CalcMuzzlePoint(sourceEntityNum, from)) {
+                VectorSubtract(end, from, shot);
+                VectorNormalize(shot);
+            }
             for (i = 0; i < 2; i++) {
                 CG_BloodSplatEffect(end, fleshEntityNum);
             }
