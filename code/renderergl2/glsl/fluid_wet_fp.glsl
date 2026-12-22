@@ -19,10 +19,14 @@
 // (fluid_stain_fp).  WATER_PATCH, a wet patch of a water splash: a disc with
 // a ragged edge, x its wetness.
 
-uniform sampler2D u_Data;
 uniform sampler2D u_Mask;
 
-flat in int var_Id;
+flat in vec4 var_Center;   // centre, dryness
+flat in vec4 var_U;        // u half extent, uv offset u
+flat in vec4 var_V;        // v half extent, uv offset v
+flat in vec4 var_Normal;   // normal, wetness
+flat in vec4 var_Tex;      // uv scale, thickness, run drain
+flat in vec2 var_Len2;     // squared lengths of u and v
 #if defined(WETNESS_MASK)
 flat in float var_Surf;    // how wet it leaves the surface
 #endif
@@ -56,17 +60,17 @@ void main()
 	float z = SceneZ(uv);
 	vec3 P = u_ViewOrigin + ViewRay(uv) * z;
 
-	vec4 d0 = texelFetch(u_Data, ivec2(0, var_Id), 0);   // centre, dryness
-	vec4 d1 = texelFetch(u_Data, ivec2(1, var_Id), 0);   // u half extent, uv offset u
-	vec4 d2 = texelFetch(u_Data, ivec2(2, var_Id), 0);   // v half extent, uv offset v
-	vec4 d3 = texelFetch(u_Data, ivec2(3, var_Id), 0);   // normal, wetness
-	vec4 d4 = texelFetch(u_Data, ivec2(4, var_Id), 0);   // uv scale, thickness, run drain
+	vec4 d0 = var_Center;
+	vec4 d1 = var_U;
+	vec4 d2 = var_V;
+	vec4 d3 = var_Normal;
+	vec4 d4 = var_Tex;
 
 	vec3 dp = P - d0.xyz;
 	if (abs(dot(dp, d3.xyz)) > 2.5)
 		discard;
-	float s = dot(dp, d1.xyz) / dot(d1.xyz, d1.xyz);
-	float t = dot(dp, d2.xyz) / dot(d2.xyz, d2.xyz);
+	float s = dot(dp, d1.xyz) / var_Len2.x;
+	float t = dot(dp, d2.xyz) / var_Len2.y;
 #if defined(WETNESS_MASK)
 	// the damp halo: out to the grown quad
 	if (abs(s) > 1.2 || abs(t) > 1.2)
