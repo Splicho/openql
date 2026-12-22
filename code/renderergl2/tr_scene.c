@@ -349,7 +349,7 @@ void RE_RenderScene(const refdef_t* fd) {
     }
 
     // r_edgeChip checking aids (edgechip_sweep, edgechip_view)
-    if (r_edgeChip->integer && R_EdgeChipSweepView(fd, &chipView, &worldOnly))
+    if (R_EdgeChipSweepView(fd, &chipView, &worldOnly))
         fd = &chipView;
 
     RE_BeginScene(fd);

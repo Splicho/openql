@@ -887,6 +887,7 @@ typedef struct srfEdgeChip_s {
     int dlightBits;
     int pshadowBits;
     int firstIndex, numIndexes;  // GL_UNSIGNED_INT indexes
+    int numNetIndexes;  // the end of the range above: the safety nets, drawn pushed back in depth
     int numVerts;
     // the chamfers alone (the end of the range above), drawn for a chipped
     // neighbour when this surface is not drawn chipped itself
@@ -894,6 +895,7 @@ typedef struct srfEdgeChip_s {
     struct msurface_s** partners;  // surfaces sharing a chipped edge with this one
     int numPartners;
     int drawnView;  // tr.viewCount when drawn chipped
+    vec3_t bounds[2];  // bounds of the surface including chips
 } srfEdgeChip_t;
 
 typedef struct {
