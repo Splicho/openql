@@ -766,6 +766,10 @@ const void* RB_DrawSurfs(const void* data) {
 
     isShadowView = !!(backEnd.viewParms.flags & VPF_DEPTHSHADOW);
 
+    // r_dlightShadowsProfile: the GPU timer opens on the first face
+    if (backEnd.viewParms.flags & VPF_DLIGHTSHADOW)
+        RB_DlightShadowViewBegin();
+
     RB_BeginDrawingView();
 
     if (glRefConfig.framebufferObject && (backEnd.viewParms.flags & VPF_DEPTHCLAMP) && glRefConfig.depthClamp) {
@@ -1040,6 +1044,8 @@ const void* RB_DrawSurfs(const void* data) {
             qglGenerateTextureMipmapEXT(cubemap->image->texnum, GL_TEXTURE_CUBE_MAP);
     }
 
+    if (backEnd.viewParms.flags & VPF_DLIGHTSHADOW)
+        RB_DlightShadowViewEnd();
     backEnd.viewParms.isMirror = qfalse;
     backEnd.viewParms.flags = 0;
 
@@ -1311,6 +1317,7 @@ const void* RB_PostProcess(const void* data) {
     srcBox[2] = backEnd.viewParms.viewportWidth;
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
+    RB_DlightVolumetric(srcFbo, srcBox);
     // Distance haze is scene-referred, so it lands before tone mapping.
     RB_DepthHaze(srcFbo, srcBox);
 
@@ -1423,6 +1430,9 @@ const void* RB_PostProcess(const void* data) {
 		FBO_Bind(NULL);
 	}
 #endif
+
+    // r_dlightShadowsDebug: the dynamic light shadow atlas in a corner
+    RB_DlightShadowDebug(dstFbo);
 
     if (0 && R_SUNLIGHT_MODE()) {
         ivec4_t dstBox;

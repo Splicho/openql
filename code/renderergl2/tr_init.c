@@ -1123,6 +1123,9 @@ qboolean R_ScenePassWanted(void) {
     if (r_plasma && r_plasma->integer && ri.Cvar_VariableIntegerValue("cg_plasmaStyle") >= 3) {
         return qtrue;
     }
+    if (r_dlightVolumetric && r_dlightVolumetric->integer) {
+        return qtrue;
+    }
 }
 
 void R_Register(void) {
@@ -1306,6 +1309,7 @@ void R_Register(void) {
     r_debugLight = ri.Cvar_Get("r_debuglight", "0", CVAR_TEMP);
     r_dlightModelMax = ri.Cvar_Get("r_dlightModelMax", "2.5", CVAR_ARCHIVE);
     ri.Cvar_SetDescription(r_dlightModelMax, "Most dynamic light a model takes, in times a fully lit texture: above 1 the light rolls off smoothly towards this, so a gun next to its own muzzle flash glows instead of burning to white. 0: no ceiling (before FX-55).");
+    R_DlightShadowsRegister();
     r_debugSort = ri.Cvar_Get("r_debugSort", "0", CVAR_CHEAT);
     r_printShaders = ri.Cvar_Get("r_printShaders", "0", 0);
     r_saveFontData = ri.Cvar_Get("r_saveFontData", "0", 0);
@@ -1469,6 +1473,7 @@ void R_Init(void) {
     R_ShockwaveInit();
     R_BeamFxInit();
     R_PlasmaInit();
+    R_DlightVolumetricInit();
 
     R_QLPostInit();
 
@@ -1525,6 +1530,7 @@ void RE_Shutdown(qboolean destroyWindow) {
         R_PlasmaShutdown();
         R_SoftSpritesShutdown();
         R_ShockwaveShutdown();
+        R_DlightVolumetricShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();

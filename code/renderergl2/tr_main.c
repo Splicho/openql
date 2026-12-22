@@ -593,7 +593,7 @@ void R_SetupProjection(viewParms_t* dest, float zProj, float zFar, qboolean comp
 void R_SetupProjectionZ(viewParms_t* dest) {
     float zNear, zFar, depth;
 
-    zNear = r_znear->value;
+    zNear = dest->zNear > 0.0f ? dest->zNear : r_znear->value;
     zFar = dest->zFar;
 
     depth = zFar - zNear;
@@ -1141,7 +1141,7 @@ void R_SortDrawSurfs(drawSurf_t* drawSurfs, int numDrawSurfs) {
     R_AddDrawSurfCmd(drawSurfs, numDrawSurfs);
 }
 
-static void R_AddEntitySurface(int entityNum) {
+void R_AddEntitySurface(int entityNum) {
     trRefEntity_t* ent;
     shader_t* shader;
 
@@ -1154,6 +1154,16 @@ static void R_AddEntitySurface(int entityNum) {
     tr.shiftedEntityNum = tr.currentEntityNum << QSORT_REFENTITYNUM_SHIFT;
 
     if ((ent->e.renderfx & RF_FIRST_PERSON) && (tr.viewParms.flags & VPF_NOVIEWMODEL)) {
+        return;
+    }
+
+    // a dynamic light's shadow: not the model the light sits in, nor one out of its reach
+    if ((tr.viewParms.flags & VPF_DLIGHTSHADOW) && R_DlightShadowSkipEntity(ent)) {
+        return;
+    }
+
+    // a model the viewer cannot see casts nothing into the sun or light shadow maps
+    if ((ent->e.renderfx & RF_OCCLUDED) && (tr.viewParms.flags & (VPF_SHADOWMAP | VPF_DEPTHSHADOW))) {
         return;
     }
 
@@ -1227,9 +1237,12 @@ void R_AddEntitySurfaces(void) {
 void R_GenerateDrawSurfs(void) {
     R_AddWorldSurfaces();
 
-    R_AddPolygonSurfaces();
+    // a dynamic light's shadow face: polygons (marks, particles) are all blended
+    if (!(tr.viewParms.flags & VPF_DLIGHTSHADOW)) {
+        R_AddPolygonSurfaces();
+    }
 
-    if (!(tr.viewParms.flags & VPF_SHADOWMAP)) {
+    if (!(tr.viewParms.flags & (VPF_SHADOWMAP | VPF_DLIGHTSHADOW))) {
         R_SetFarClip();
     }
 
@@ -1386,7 +1399,7 @@ void R_RenderPshadowMaps(const refdef_t* fd) {
     for (i = 0; i < tr.refdef.num_entities; i++) {
         trRefEntity_t* ent = &tr.refdef.entities[i];
 
-        if ((ent->e.renderfx & (RF_FIRST_PERSON | RF_NOSHADOW)))
+        if ((ent->e.renderfx & (RF_FIRST_PERSON | RF_NOSHADOW | RF_OCCLUDED)))
             continue;
 
         if (ent->e.reType == RT_MODEL) {

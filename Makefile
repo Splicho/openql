@@ -1426,6 +1426,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_cmds.o \
   $(B)/renderergl2/tr_curve.o \
   $(B)/renderergl2/tr_depthhaze.o \
+  $(B)/renderergl2/tr_dlightshadow.o \
   $(B)/renderergl2/tr_dof.o \
   $(B)/renderergl2/tr_dsa.o \
   $(B)/renderergl2/tr_extramath.o \
@@ -1465,6 +1466,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shadows.o \
   $(B)/renderergl2/tr_softsprites.o \
   $(B)/renderergl2/tr_sky.o \
+  $(B)/renderergl2/tr_dlightvol.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1483,6 +1485,7 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/depthhaze_vp.o \
   $(B)/renderergl2/glsl/dof_fp.o \
   $(B)/renderergl2/glsl/dlight_fp.o \
+  $(B)/renderergl2/glsl/dshadow_common.o \
   $(B)/renderergl2/glsl/dlight_vp.o \
   $(B)/renderergl2/glsl/down4x_fp.o \
   $(B)/renderergl2/glsl/down4x_vp.o \
@@ -1500,6 +1503,8 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
+  $(B)/renderergl2/glsl/dlightvol_fp.o \
+  $(B)/renderergl2/glsl/dlightvol_vp.o \
   $(B)/renderergl2/glsl/ssao_vp.o \
   $(B)/renderergl2/glsl/texturecolor_fp.o \
   $(B)/renderergl2/glsl/texturecolor_vp.o \
@@ -1954,6 +1959,8 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_plasma.o \
   $(B)/$(BASEGAME)/cgame/cg_weaponfx.o \
   $(B)/$(BASEGAME)/cgame/cg_impactdebris.o \
+  $(B)/$(BASEGAME)/cgame/cg_lightfx.o \
+  $(B)/$(BASEGAME)/cgame/cg_occlusion.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \

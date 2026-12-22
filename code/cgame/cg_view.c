@@ -1189,6 +1189,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
         CG_AddShockwaves();
         CG_AddPlasmaFx();
         CG_ImpactDebrisLights(); // FX-41: before the lights are ranked and sent
+        CG_AddLightFx();
     }
     CG_AddViewWeapon(&cg.predictedPlayerState);
     if (!cg.hyperspace) {

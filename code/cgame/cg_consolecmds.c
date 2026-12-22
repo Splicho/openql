@@ -1031,6 +1031,9 @@ static consoleCommand_t commands[] = {
     {"impactDebrisTest", CG_ImpactDebrisTest_f},
     {"impactDebrisProfile", CG_ImpactDebrisProfile_f},
     {"railtrailtest", CG_RailTrailTest_f},
+    {"lightfxtest", CG_LightFxTest_f},
+    {"lightfxstats", CG_LightFxStats_f},
+    {"lightfxclamp", CG_LightFxClamp_f},
 };
 
 qboolean CG_ConsoleCommand(void) {
