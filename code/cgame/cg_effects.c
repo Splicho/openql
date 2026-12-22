@@ -816,13 +816,6 @@ void CG_BloodSplatEffect(vec3_t origin, int entityNum) {
     CG_Bleed(origin, entityNum);
 }
 
-/* Only the gore splash, for hits that have no stock blood (rail, lightning). */
-void CG_GoreSplash(const vec3_t origin, const vec3_t dir, int entityNum) {
-    if (CG_GoreActive()) {
-        CG_GoreHitSplash(origin, dir, entityNum);
-    }
-}
-
 void CG_SpawnParticleEffect(vec3_t origin, vec3_t vel, float size, float r, float g, float b, float a,
                             float lifetime, int startTime, int flags, qhandle_t shader) {
     localEntity_t* le;

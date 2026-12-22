@@ -2266,8 +2266,6 @@ qboolean CG_EventFxJumpPad(centity_t* cent);
 void CG_EventFxImpact(int weapon, int clientNum, const vec3_t origin, const vec3_t dir, qboolean metal,
                       const float* railColor);
 void CG_EventFxLightningHit(int shooter, int target, const vec3_t point, const vec3_t forward);
-void CG_EventFxRailLine(const vec3_t start, const vec3_t end);
-void CG_EventFxPain(centity_t* cent);
 void CG_EventFxReload_f(void);
 void CG_EventFxList_f(void);
 void CG_EventFxTest_f(void);
@@ -2278,7 +2276,6 @@ void CG_BigExplode(vec3_t playerOrigin);
 void CG_Bleed(vec3_t origin, int entityNum);
 void CG_BloodSplatEffect(vec3_t origin, int entityNum);
 void CG_BloodSplatEffectDir(vec3_t origin, const vec3_t dir, int entityNum);
-void CG_GoreSplash(const vec3_t origin, const vec3_t dir, int entityNum);
 void CG_SpawnParticleEffect(vec3_t origin, vec3_t vel, float size, float r, float g, float b, float a, float lifetime, int startTime, int flags, qhandle_t shader);
 void CG_SpecAutoFollow(int clientNum, int mode);
 void CG_AddGameEvent(int clientNum, qhandle_t icon, const char* what);

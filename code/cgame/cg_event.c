@@ -1604,7 +1604,6 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
         case EV_PAIN:
             DEBUGNAME("EV_PAIN");
             CG_PainEvent(cent, es->eventParm);
-            CG_EventFxPain(cent);
             break;
 
         case EV_DEATH1:

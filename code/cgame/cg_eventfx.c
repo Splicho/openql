@@ -555,9 +555,6 @@ void CG_EventFxLightningHit(int shooter, int target, const vec3_t point, const v
     if (target < 0 || target >= MAX_CLIENTS) {
         return;
     }
-    efxLgHit[target].time = cg.time;
-    VectorCopy(point, efxLgHit[target].point);
-    VectorCopy(forward, efxLgHit[target].dir);
 
     CG_EventFxRegister();
     if (!CG_EventFxOn(&cg_eventFxLightning) || !CG_EventFxNear(point)) {
@@ -581,73 +578,6 @@ void CG_EventFxLightningHit(int shooter, int target, const vec3_t point, const v
     x.velocity = cent->currentState.pos.trDelta;
     CG_EventFxRun(CG_EventFxHook("event/lightning/hit"), target, point, forward, &x);
     (void)shooter;
-}
-
-// Every rail trail, predicted or not, so pain events can find where it went in.
-void CG_EventFxRailLine(const vec3_t start, const vec3_t end) {
-    efxRails[efxNextRail].time = cg.time;
-    VectorCopy(start, efxRails[efxNextRail].start);
-    VectorCopy(end, efxRails[efxNextRail].end);
-    efxNextRail = (efxNextRail + 1) % EFX_RAIL_MEMORY;
-}
-
-/*
-A player was hurt.  Bullets and missiles splash blood where they hit
-already; the rail and the lightning gun do not, so when one of them just
-went through this player splash where it went in, spraying along the shot.
-Only with cg_gore (CG_GoreSplash does nothing without it).
-*/
-void CG_EventFxPain(centity_t* cent) {
-    int clientNum = cent->currentState.number;
-    vec3_t centre, d, p;
-    float best = 1e9f;
-    int i, bestRail = -1;
-
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS || !CG_GoreActive()) {
-        return;
-    }
-    if (cg.snap && clientNum == cg.snap->ps.clientNum && !cg.renderingThirdPerson && !cgs.freecam) {
-        return;
-    }
-
-    if (efxLgHit[clientNum].time && cg.time >= efxLgHit[clientNum].time &&
-        cg.time - efxLgHit[clientNum].time < EFX_PAIN_WINDOW) {
-        CG_GoreSplash(efxLgHit[clientNum].point, efxLgHit[clientNum].dir, clientNum);
-        return;
-    }
-
-    VectorCopy(cent->lerpOrigin, centre);
-    centre[2] += 8.0f;
-    for (i = 0; i < EFX_RAIL_MEMORY; i++) {
-        vec3_t seg, rel;
-        float len, t, dist;
-
-        if (!efxRails[i].time || cg.time < efxRails[i].time || cg.time - efxRails[i].time > EFX_PAIN_WINDOW) {
-            continue;
-        }
-        VectorSubtract(efxRails[i].end, efxRails[i].start, seg);
-        len = VectorNormalize(seg);
-        VectorSubtract(centre, efxRails[i].start, rel);
-        t = DotProduct(rel, seg);
-        if (t < 0 || t > len) {
-            continue;
-        }
-        VectorMA(efxRails[i].start, t, seg, p);
-        dist = Distance(p, centre);
-        if (dist < 40.0f && dist < best) {
-            best = dist;
-            bestRail = i;
-        }
-    }
-    if (bestRail < 0) {
-        return;
-    }
-    VectorSubtract(efxRails[bestRail].end, efxRails[bestRail].start, d);
-    VectorNormalize(d);
-    // Where the rail enters the body: back along the line from its closest point.
-    VectorSubtract(centre, efxRails[bestRail].start, p);
-    VectorMA(efxRails[bestRail].start, DotProduct(p, d) - 12.0f, d, p);
-    CG_GoreSplash(p, d, clientNum);
 }
 
 /*

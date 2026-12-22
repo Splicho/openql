@@ -331,7 +331,6 @@ void CG_RailTrail(clientInfo_t* ci, vec3_t start, vec3_t end) {
 
     VectorSubtract(end, start, temp);
     VectorNormalize(temp);
-    CG_EventFxRailLine(start, end);
     if (CG_FX_RunRailScript(EffectScripts.weapons[WP_RAILGUN].trailScript, ci, start, end)) {
         return;
     }
