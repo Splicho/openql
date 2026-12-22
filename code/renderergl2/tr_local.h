@@ -1380,6 +1380,8 @@ typedef struct {
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
+
+    qboolean videoAccumReady; /* screenScratchFbo holds the motion blurred video frame to capture */
 } backEndState_t;
 
 typedef struct {
@@ -1439,6 +1441,12 @@ typedef struct {
     FBO_t* depthFbo;
     FBO_t* pshadowFbos[MAX_DRAWN_PSHADOWS];
     FBO_t* screenScratchFbo;
+    image_t* videoAccumImage; /* motion blur sum of video sub-frames, created on first use */
+    FBO_t* videoAccumFbo;
+    image_t* videoYuvImage; /* a video frame packed as I420 bytes, 4 per texel; created on first use */
+    FBO_t* videoYuvFbo;
+    shaderProgram_t videoYuvShader;
+    qboolean videoYuvTried; /* the shader and target were made (or failed) once */
     FBO_t* waterDepthFbo;
     FBO_t* textureScratchFbo[2];
     FBO_t* quarterFbo[2];
@@ -1531,6 +1539,12 @@ typedef struct {
 
     frontEndCounters_t pc;
     int frontEndMsec;
+
+    // this frame so far: a scene that only simulated (RDF_SIMULATE), and
+    // anything really drawn (a scene, 2D); a frame with the first and not
+    // the second is not presented
+    qboolean frameSimulated;
+    qboolean frameDrawn;
 
     model_t* models[MAX_MOD_KNOWN];
     int numModels;
@@ -1627,6 +1641,7 @@ extern cvar_t* r_picmip;
 extern cvar_t* r_picmipExplosions;
 extern cvar_t* r_finish;
 extern cvar_t* r_maxQueuedFrames;
+extern cvar_t* r_videoReadbackBuffers;
 extern cvar_t* r_textureMode;
 extern cvar_t* r_offsetFactor;
 extern cvar_t* r_offsetUnits;
@@ -1908,6 +1923,29 @@ skin_t* R_GetSkinByHandle(qhandle_t hSkin);
 int R_ComputeLOD(trRefEntity_t* ent);
 
 const void* RB_TakeVideoFrameCmd(const void* data);
+const void* RB_AccumulateVideoFrameCmd(const void* data);
+qboolean RE_AccumulateVideoFrame(int subFrame, int numSubFrames, float weight);
+void RE_CaptureVideoFrame(int width, int height, byte* captureBuffer, byte* encodeBuffer, int format);
+void RE_FlushVideoFrames(void);
+void R_VideoReadbackShutdown(void);
+qboolean RB_VideoYuvConvert(int width, int height);
+
+/*
+bt709 limited range RGB -> Y'CbCr in 1/32768 units: the integer arithmetic of
+ffmpeg's swscale for bgr24 -> yuv420p (scale=out_color_matrix=bt709:
+out_range=tv), checked byte for byte against ffmpeg 9. Y = (KY . rgb >> 15) + 16;
+U and V use the floored 2x2 average of each channel: (K . rgb >> 15) + 128.
+*/
+#define VIDEO_KY_R 5983
+#define VIDEO_KY_G 20127
+#define VIDEO_KY_B 2032
+#define VIDEO_KU_R (-3298)
+#define VIDEO_KU_G (-11094)
+#define VIDEO_KU_B 14392
+#define VIDEO_KV_R 14392
+#define VIDEO_KV_G (-13073)
+#define VIDEO_KV_B (-1320)
+qboolean GLSL_InitVideoYuvShader(void);
 
 shader_t* R_FindShader(const char* name, int lightmapIndex, qboolean mipRawImage);
 shader_t* R_FindShaderEx(const char* name, int lightmapIndex, qboolean mipRawImage, int realLightmapIndex);
@@ -2140,6 +2178,7 @@ typedef struct {
 
 typedef struct {
     int commandId;
+    qboolean present;   // qfalse: a frame that only simulated (RDF_SIMULATE) and drew nothing
 } swapBuffersCommand_t;
 
 typedef struct {
@@ -2182,7 +2221,16 @@ typedef struct {
     byte* captureBuffer;
     byte* encodeBuffer;
     qboolean motionJpeg;
+    int format;     /* VIDEOFRAME_BGR or VIDEOFRAME_I420 */
+    qboolean async; /* through the pixel buffer ring: handed over a few frames later */
 } videoFrameCommand_t;
+
+typedef struct {
+    int commandId;
+    int subFrame;
+    int numSubFrames;
+    float weight;
+} videoAccumCommand_t;
 
 typedef struct {
     int commandId;
@@ -2210,6 +2258,10 @@ typedef struct {
     int commandId;
 } exportCubemapsCommand_t;
 
+typedef struct {
+    int commandId;
+} smokeSimulateCommand_t;
+
 typedef enum {
     RC_END_OF_LIST,
     RC_SET_COLOR,
@@ -2223,9 +2275,11 @@ typedef enum {
     RC_CLEARDEPTH,
     RC_CAPSHADOWMAP,
     RC_POSTPROCESS,
+    RC_SMOKE_SIMULATE,
     RC_EXPORT_CUBEMAPS,
     RC_BLOOM_SCENE,
-    RC_BLOOM
+    RC_BLOOM,
+    RC_VIDEOACCUM
 } renderCommand_t;
 
 typedef struct {
@@ -2265,6 +2319,20 @@ qboolean R_CaptureGammaCorrect(void);
 
 /* distance haze */
 void R_DepthHazeInit(void);
+
+/* missile smoke (tr_smoke.c) */
+void R_SmokeInit(void);
+void R_SmokeShutdown(void);
+int R_SmokeMode(void);
+void R_SmokeAddEvent(const refEntity_t* ent);
+void R_SmokeBeginScene(const trRefdef_t* refdef);
+void RB_Smoke(FBO_t* fbo, ivec4_t box);
+int RB_SmokeOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_SmokeMidScene(void);
+void R_AddSmokeSimulateCmd(void);
+const void* RB_SmokeSimulate(const void* data);
+qboolean R_SmokeLightGrid(GLuint tex[3], vec3_t scale, vec3_t offset);
+
 void RB_DepthHaze(FBO_t* dstFbo, ivec4_t dstBox);
 
 /* film look */
@@ -2327,8 +2395,8 @@ void R_ClearHeatVolumes(void);
 void RB_LavaSmoke(FBO_t* fbo, ivec4_t box);
 void RB_HeatHaze(FBO_t* fbo, ivec4_t box);
 
-#define MAX_POLYS 600
-#define MAX_POLYVERTS 3000
+#define MAX_POLYS 8192
+#define MAX_POLYVERTS 32768
 /* lava and slime surfaces (tr_lava.c) */
 void R_LavaInit(void);
 void R_LavaShutdown(void);

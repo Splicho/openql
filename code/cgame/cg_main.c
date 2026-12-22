@@ -111,6 +111,9 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
         case CG_STREAMER_STATE:
             CG_StreamerState();
             return 0;
+        case CG_DEMO_SEEK_STEP:
+            CG_DemoSeekStep(arg0);
+            return 0;
         default:
             CG_Error("vmMain: unknown command %i", command);
             break;
@@ -189,6 +192,11 @@ vmCvar_t cg_showmiss;
 vmCvar_t cg_footsteps;
 vmCvar_t cg_addMarks;
 vmCvar_t cg_brassTime;
+vmCvar_t cg_ambientParticles;
+vmCvar_t cg_ambientParticleDensity;
+vmCvar_t cg_ambientParticleSize;
+vmCvar_t cg_ambientParticleBrightness;
+vmCvar_t cg_ambientEmbers;
 vmCvar_t cg_viewsize;
 vmCvar_t cg_drawGun;
 vmCvar_t cg_gunSkin;
@@ -510,6 +518,12 @@ vmCvar_t cg_teammatePOIsMaxWidth;
 vmCvar_t cg_teammatePOIsMinWidth;
 
 vmCvar_t cg_smoke_SG;
+vmCvar_t cg_smoke;
+vmCvar_t cg_muzzleSmoke;
+vmCvar_t cg_muzzleSmokeView;
+vmCvar_t cg_muzzleSmokeDebug;
+vmCvar_t cg_muzzleSmokeDebugYaw;
+vmCvar_t cg_shotSmoke;
 vmCvar_t cg_smokeRadius_dust;
 vmCvar_t cg_smokeRadius_flight;
 vmCvar_t cg_smokeRadius_GL;
@@ -665,6 +679,11 @@ static cvarTable_t cvarTable[] = {
     {&cg_crosshairX, "cg_crosshairX", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "-320", "320"},
     {&cg_crosshairY, "cg_crosshairY", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "-240", "240"},
     {&cg_brassTime, "cg_brassTime", "2500", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "10000"},
+    {&cg_ambientParticles, "cg_ambientParticles", "0", CVAR_ARCHIVE, "0", "2"},
+    {&cg_ambientParticleDensity, "cg_ambientParticleDensity", "1", CVAR_ARCHIVE, "0", "4"},
+    {&cg_ambientParticleSize, "cg_ambientParticleSize", "1", CVAR_ARCHIVE, "0.25", "4"},
+    {&cg_ambientParticleBrightness, "cg_ambientParticleBrightness", "1", CVAR_ARCHIVE, "0", "4"},
+    {&cg_ambientEmbers, "cg_ambientEmbers", "1", CVAR_ARCHIVE, "0", "1"},
     {&cg_simpleItems, "cg_simpleItems", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_skipItems, "cg_skipItems", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_addMarks, "cg_marks", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -956,6 +975,13 @@ static cvarTable_t cvarTable[] = {
     {&cg_teammatePOIsMinWidth, "cg_teammatePOIsMinWidth", "4.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "2.0", "16.0"},
 
     {&cg_smoke_SG, "cg_smoke_SG", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_smoke, "cg_smoke", "0", CVAR_ARCHIVE, "0", "2"},
+    // muzzle smoke and shot trails, with cg_smoke 1 or 2 (cg_smoke.c)
+    {&cg_muzzleSmoke, "cg_muzzleSmoke", "0", CVAR_ARCHIVE, "0", "1"},
+    {&cg_muzzleSmokeView, "cg_muzzleSmokeView", "0.35", CVAR_ARCHIVE, "0", "1"},
+    {&cg_muzzleSmokeDebug, "cg_muzzleSmokeDebug", "0", CVAR_TEMP, "0", "8"},
+    {&cg_muzzleSmokeDebugYaw, "cg_muzzleSmokeDebugYaw", "0", CVAR_TEMP, "0", "720"},
+    {&cg_shotSmoke, "cg_shotSmoke", "0", CVAR_ARCHIVE, "0", "2"},
     {&cg_smokeRadius_dust, "cg_smokeRadius_dust", "24", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "32"},
     {&cg_smokeRadius_flight, "cg_smokeRadius_flight", "8", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "16"},
     {&cg_smokeRadius_GL, "cg_smokeRadius_GL", "64", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "64"},
@@ -2347,8 +2373,9 @@ void CG_BuildSpectatorString(void) {
     int i, place;
     clientInfo_t* ci;
     const char* prefix;
-    char* in;
+    const char* in;
     char* out;
+    char name[MAX_QPATH];
 
     for (i = 0; i < MAX_CLIENTS; i++) {
         if (cgs.clientinfo[i].infoValid && cgs.clientinfo[i].team == TEAM_SPECTATOR) {
@@ -2375,8 +2402,11 @@ void CG_BuildSpectatorString(void) {
             }
         }
 
-        out = ci->name;
-        for (in = ci->name; *in; in++) {
+        // the list shows the names without colours; the client's own name
+        // keeps them (stripping it in place made it depend on when the
+        // player infos were last rebuilt)
+        out = name;
+        for (in = ci->name; *in && out < name + sizeof(name) - 1; in++) {
             if (*in == Q_COLOR_ESCAPE && in[1] && in[1] >= '0' && in[1] <= '7') {
                 in++;
             } else if ((unsigned char)*in >= ' ') {
@@ -2385,7 +2415,7 @@ void CG_BuildSpectatorString(void) {
         }
         *out = '\0';
 
-        Q_strncpyz(cg.notifyMessages[i], va("%s%s", prefix, ci->name), sizeof(cg.notifyMessages[i]));
+        Q_strncpyz(cg.notifyMessages[i], va("%s%s", prefix, name), sizeof(cg.notifyMessages[i]));
     }
 
     if (count != cg.notifyCount) {
@@ -3590,6 +3620,8 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
     CG_InitMarkPolys();
 
     CG_LavaFxInit();
+    CG_AmbientInit();
+
     cg.infoScreenText[0] = 0;
 
     CG_SetConfigValues();
