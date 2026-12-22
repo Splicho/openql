@@ -1579,7 +1579,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 
         if ((!ps || cg_muzzleFlash.integer) &&
             (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2]) &&
-            !CG_LightFxFlash(flash.origin, 300 + (rand() & 31), weapon->flashDlightColor)) {
+            !CG_LightFxMuzzle(cent->currentState.clientNum, flash.origin, 300 + (rand() & 31), weapon->flashDlightColor, qtrue)) {
             CG_AddEffectLight(flash.origin, 300 + (rand() & 31), weapon->flashDlightColor[0],
                                    weapon->flashDlightColor[1], weapon->flashDlightColor[2]);
         }
