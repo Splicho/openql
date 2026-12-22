@@ -957,6 +957,7 @@ typedef struct {
 
 static consoleCommand_t commands[] = {
     {"viewpos", CG_Viewpos_f},
+    {"demostate", CG_DemoState_f},
     {"+scores", CG_ScoresDown_f},
     {"-scores", CG_ScoresUp_f},
     {"+acc", CG_AccDown_f},
@@ -1026,6 +1027,9 @@ static consoleCommand_t commands[] = {
     {"goretest", CG_GoreTest_f},
     {"gorespray", CG_GoreSpray_f},
     {"wetsplash", CG_WetSplashTest_f},
+    {"eventfxreload", CG_EventFxReload_f},
+    {"eventfxlist", CG_EventFxList_f},
+    {"eventfxtest", CG_EventFxTest_f},
 };
 
 qboolean CG_ConsoleCommand(void) {

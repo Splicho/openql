@@ -145,6 +145,10 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
         R_FluidAddEntity(ent);
         return;
     }
+    if (ent->reType == RT_SMOKE) {
+        R_SmokeAddEvent(ent);
+        return;
+    }
     if (r_numentities >= MAX_REFENTITIES) {
         ri.Printf(PRINT_DEVELOPER, "RE_AddRefEntityToScene: Dropping refEntity, reached MAX_REFENTITIES\n");
         return;
@@ -352,7 +356,23 @@ void RE_RenderScene(const refdef_t* fd) {
 
     RE_BeginScene(fd);
 
+    // Rebuild simulation state without rendering before the seek target.
+    if ((fd->rdflags & (RDF_SIMULATE | RDF_NOWORLDMODEL)) == RDF_SIMULATE) {
+        R_SmokeBeginScene(&tr.refdef);
         R_FluidBeginScene(&tr.refdef);
+        R_AddSmokeSimulateCmd();
+        tr.frameSimulated = qtrue;
+        RE_EndScene();
+        tr.frontEndMsec += ri.Milliseconds() - startTime;
+        return;
+    }
+    tr.frameDrawn = qtrue;
+
+    if (!(fd->rdflags & RDF_NOWORLDMODEL)) {
+        R_SmokeBeginScene(&tr.refdef);
+        R_FluidBeginScene(&tr.refdef);
+    }
+
     if (!(fd->rdflags & RDF_NOWORLDMODEL) && tr.refdef.num_dlights && r_dlightMode->integer >= 2) {
         R_RenderDlightCubemaps(fd);
     }
