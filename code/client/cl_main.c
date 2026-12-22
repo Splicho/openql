@@ -797,12 +797,6 @@ static cvar_t	*cl_demoSeekStep;
 static qboolean	demoFastSeeking;
 static int		demoSeekFrameTime;
 static int		demoSeekStartTime = -1;
-// Missile smoke prewarm (r_smokePrewarm): a seek lands that much earlier
-// and the demo then walks to the target in short steps of game time, so
-// the smoke of the last seconds is there when it arrives.
-#define DEMO_PREWARM_STEP	50
-static int		demoPrewarmEnd = -1;
-static int		demoPrewarmStretch;
 
 typedef struct {
 	qboolean		valid;
@@ -1524,18 +1518,11 @@ void CL_DemoSeekApply(void) {
 			demoSeekTarget = -1;
 		}
 		CL_DemoAdvance(ahead);
-	} else if (demoPrewarmEnd >= 0) {
-		// prewarm: on to the seek target in short steps, frozen or not
-		if (demoStretch != demoPrewarmStretch || cl.serverTime >= demoPrewarmEnd) {
-			demoPrewarmEnd = -1;
-		} else {
-			CL_DemoAdvance(MIN(DEMO_PREWARM_STEP, demoPrewarmEnd - cl.serverTime));
-		}
 	}
 	if (demoSeekTarget < 0) {
 		demoFastSeeking = qfalse;
 	}
-	if (demoSeekTarget < 0 && demoPrewarmEnd < 0 && demoSeekStartTime >= 0) {
+	if (demoSeekTarget < 0 && demoSeekStartTime >= 0) {
 		int lost = CL_DemoResetDroppedCommands();
 
 		Cvar_Set("cl_demoSeekMsec", va("%d", Sys_Milliseconds() - demoSeekStartTime));
@@ -1544,7 +1531,6 @@ void CL_DemoSeekApply(void) {
 		}
 		demoSeekStartTime = -1;
 	}
-	CL_DemoSetPrewarming(demoPrewarmEnd >= 0);
 	Cvar_Set("cl_demoPos", va("%d", CL_DemoPos()));
 }
 
@@ -1557,7 +1543,7 @@ com_uncappedFrames when it runs.
 static void CL_DemoSeekUncap(void) {
 	static qboolean	uncapped;
 	qboolean		busy = clc.demoplaying && clc.state == CA_ACTIVE && cl_demoFastSeek->integer
-		&& (demoSeekTarget >= 0 || demoPrewarmEnd >= 0);
+		&& demoSeekTarget >= 0;
 
 	if (busy && !com_uncappedFrames) {
 		com_uncappedFrames = qtrue;
@@ -4199,7 +4185,6 @@ void CL_Init(void) {
     Cmd_AddCommand("fragback", CL_FragBack_f);
     Cvar_Get("cl_demoLength", "0", CVAR_ROM);
     Cvar_Get("cl_demoPos", "0", CVAR_ROM);
-    Cvar_Get("cl_demoPrewarming", "0", CVAR_ROM | CVAR_TEMP);
     Cvar_Get("cl_demoSeekMsec", "0", CVAR_ROM | CVAR_TEMP);
     cl_demoFastSeek = Cvar_Get("cl_demoFastSeek", "1", CVAR_ARCHIVE);
     Cvar_CheckRange(cl_demoFastSeek, 0, 1, qtrue);
