@@ -157,6 +157,8 @@ static int noGameRestart = qfalse;
 
 static qboolean cl_workshopActive;
 static qboolean cl_workshopRestart;
+static int cl_workshopTotal;
+static uint64_t cl_workshopShown;
 
 static int cl_steamServersTaken;
 static qboolean cl_steamServersPending;
@@ -1639,6 +1641,14 @@ static void CL_OldGame(void) {
     }
 }
 
+static void CL_ClearWorkshopProgress(void) {
+    cl_workshopTotal = 0;
+    cl_workshopShown = 0;
+    Cvar_Set("cl_downloadItem", "");
+    Cvar_Set("cl_downloadName", "");
+    Cvar_Set("cl_downloadTime", "0");
+}
+
 void CL_Disconnect(qboolean showMainMenu) {
     if (!com_cl_running || !com_cl_running->integer) {
         return;
@@ -1658,7 +1668,7 @@ void CL_Disconnect(qboolean showMainMenu) {
         clc.download = 0;
     }
     *clc.downloadTempName = *clc.downloadName = 0;
-    Cvar_Set("cl_downloadName", "");
+    CL_ClearWorkshopProgress();
 
     if (clc.demofile) {
         FS_FCloseFile(clc.demofile);
@@ -2361,13 +2371,27 @@ qboolean CL_Connected(void) {
     return (qboolean)(clc.state >= CA_CONNECTED);
 }
 
+static void CL_WorkshopTrack(void) {
+    uint64_t item;
+
+    if (!cl_workshopTotal) {
+        return;
+    }
+    item = Steam_WorkshopCurrent();
+    if (!item || item == cl_workshopShown) {
+        return;
+    }
+    cl_workshopShown = item;
+    Cvar_Set("cl_downloadItem", va("%llu", (unsigned long long)item));
+    Cvar_Set("cl_downloadName", va("Workshop item %i of %i", cl_workshopTotal - Steam_WorkshopPending() + 1, cl_workshopTotal));
+    Cvar_SetValue("cl_downloadTime", cls.realtime);
+}
+
 qboolean CL_InitDownloads(void) {
     char copy[BIG_INFO_STRING];
     const char* list;
     char* token;
     unsigned long long item;
-    int total = 0;
-    int index = 0;
 
     list = cl.gameState.stringData + cl.gameState.stringOffsets[CS_STEAM_WORKSHOP_IDS];
     if (clc.demoplaying) {
@@ -2382,20 +2406,16 @@ qboolean CL_InitDownloads(void) {
     Com_Printf("Server requires the following workshop items: %s\n", list);
     Q_strncpyz(copy, list, sizeof(copy));
     for (token = strtok(copy, " "); token; token = strtok(NULL, " ")) {
-        total++;
-    }
-    Q_strncpyz(copy, list, sizeof(copy));
-    for (token = strtok(copy, " "); token; token = strtok(NULL, " ")) {
         item = 0;
         sscanf(token, "%llu", &item);
         if (Steam_WorkshopQueue((uint64_t)item, qtrue)) {
             cl_workshopRestart = qtrue;
-            index++;
-            Cvar_Set("cl_downloadItem", token);
-            Cvar_Set("cl_downloadName", va("Workshop item %i of %i", index, total));
-            Cvar_SetValue("cl_downloadTime", cls.realtime);
         }
     }
+    // Steam's queue includes the active item and excludes already installed items.
+    cl_workshopTotal = Steam_WorkshopPending();
+    cl_workshopShown = 0;
+    CL_WorkshopTrack();
     clc.state = CA_CONNECTED;
     cl_workshopActive = qtrue;
     return qtrue;
@@ -2404,7 +2424,11 @@ qboolean CL_InitDownloads(void) {
 void CL_WorkshopFrame(void) {
     char missing[2048];
 
-    if (!cl_workshopActive || !Steam_WorkshopDone()) {
+    if (!cl_workshopActive) {
+        return;
+    }
+    if (!Steam_WorkshopDone()) {
+        CL_WorkshopTrack();
         return;
     }
     if (cl_workshopRestart) {
@@ -2420,6 +2444,9 @@ void CL_WorkshopFrame(void) {
                    missing);
     }
     cl_workshopActive = qfalse;
+    if (cl_workshopShown) {
+        CL_ClearWorkshopProgress();
+    }
     if (clc.state == CA_CONNECTED) {
         CL_DownloadsComplete();
     }
