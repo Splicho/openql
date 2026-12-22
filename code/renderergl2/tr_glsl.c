@@ -175,6 +175,8 @@ static uniformInfo_t uniformsInfo[] =
         {"u_WaterDepthMap", GLSL_INT},
         {"u_EffectRect", GLSL_VEC4},
         {"u_EffectParams", GLSL_VEC4},
+        {"u_SoftDepthMap", GLSL_INT},
+        {"u_SoftParams", GLSL_VEC4},
 };
 
 typedef enum {
@@ -910,6 +912,7 @@ void GLSL_InitGPUShaders(void) {
 
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+        GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_SOFTDEPTHMAP, SOFT_TMU);
 
         GLSL_FinishGPUShader(&tr.genericShader[i]);
 
@@ -1049,6 +1052,9 @@ void GLSL_InitGPUShaders(void) {
                         Q_strcat(extradefines, 1024, "#define USE_PARALLAXMAP_SHADOWS\n");
 
                     Q_strcat(extradefines, 1024, va("#define r_parallaxMapOffset %f\n", r_parallaxMapOffset->value));
+
+                    if (r_parallaxGrazing->value > 0.0f)
+                        Q_strcat(extradefines, 1024, va("#define r_parallaxGrazing %f\n", r_parallaxGrazing->value));
                 }
             }
 
