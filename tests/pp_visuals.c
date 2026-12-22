@@ -91,6 +91,11 @@ int main(void) {
     cent.currentState.eFlags = 0;
     cent.currentState.powerups = 1 << PW_INVIS;
     PP_StylePlayer(&cent, &legs, &torso, &head);
+    // Frozen enemies keep the ice and body colors without a ++ material or guide.
+    cent.currentState.powerups = 1 << PW_FREEZE;
+    pp_material.integer = 2;
+    PP_StylePlayer(&cent, &legs, &torso, &head);
+    assert(!legs.customShader && !torso.customShader && !head.customShader);
     cent.currentState.powerups = 0;
     assert(!quads);
     // Turning off the guide must preserve the selected material.
@@ -173,7 +178,7 @@ int main(void) {
     cg.time = 5;
     cent.lerpOrigin[0] += 2;
     assert(!PP_ReplayShadow(&s, &cent));
-    printf("PASS %d quads, guides off by default, 5 remote/local/demo styles, skipped self/dead/invisible, "
+    printf("PASS %d quads, guides off by default, 5 remote/local/demo styles, skipped self/dead/invisible/frozen, "
            "3 materials, opacity for 14 game and 3 ++ beam styles, shadow invalidation\n",
            total);
     return 0;

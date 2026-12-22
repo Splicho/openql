@@ -131,7 +131,7 @@ static void PP_StylePlayer(const centity_t *cent, refEntity_t *legs, refEntity_t
     if (cent->currentState.number == cg.snap->ps.clientNum ||
         cent->currentState.eType != ET_PLAYER ||
         (cent->currentState.eFlags & EF_DEAD) ||
-        (cent->currentState.powerups & (1 << PW_INVIS)) ||
+        (cent->currentState.powerups & ((1 << PW_INVIS) | (1 << PW_FREEZE))) ||
         (cgs.customSettings & 0x2000000)) return;
     if (pp_box.integer) PP_PlayerBox(cent);
     switch (pp_material.integer) {
