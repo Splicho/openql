@@ -577,6 +577,11 @@
     <ClCompile Include="..\..\code\cgame\cg_hudedit.c" />
     <ClCompile Include="..\..\code\qcommon\q_math.c" />
     <ClCompile Include="..\..\code\qcommon\q_shared.c" />
+    <ClCompile Include="..\..\code\cgame\cg_gorestain.c" />
+    <ClCompile Include="..\..\code\cgame\cg_gorefluid.c" />
+    <ClCompile Include="..\..\code\cgame\cg_wetness.c" />
+    <ClCompile Include="..\..\code\cgame\cg_eventfx.c" />
+    <ClCompile Include="..\..\code\cgame\cg_ambient.c" />
     <ClCompile Include="..\..\code\ui\ui_shared.c">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Disabled</Optimization>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">WIN32;_DEBUG;_WINDOWS;MISSIONPACK;%(PreprocessorDefinitions)</PreprocessorDefinitions>
