@@ -455,11 +455,7 @@ static void CG_LightFxFlush(void) {
             CG_Printf("lightfx light %i: %.5f %.5f %.5f radius %.1f color %.3f %.3f %.3f\n", cg.time, o->origin[0],
                       o->origin[1], o->origin[2], o->radius, o->color[0], o->color[1], o->color[2]);
         }
-        if (o->area) {
-            trap_R_AddAreaLightToScene(o->origin, o->radius, o->color[0], o->color[1], o->color[2]);
-        } else {
-            trap_R_AddLightToScene(o->origin, o->radius, o->color[0], o->color[1], o->color[2]);
-        }
+        trap_R_AddLightToScene(o->origin, o->radius, o->color[0], o->color[1], o->color[2]);
     }
     lfx_lastCount = n;
     lfx_numOut = 0;
