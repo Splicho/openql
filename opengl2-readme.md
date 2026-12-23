@@ -90,6 +90,29 @@ Cvars for simple rendering features:
                                      0 - No. (default)
                                      1 - Yes.
 
+*  `r_softSprites`                  - Soft particles: explosions, impact
+                                   flashes, particles and other blended
+                                   camera facing sprites fade where they
+                                   meet walls and floors instead of being
+                                   cut along a straight line. Marks and
+                                   other decals are left alone. Needs the
+                                   scene framebuffer (r_hdr 1 or post
+                                   processing); switching it on when it was
+                                   off at start needs a vid_restart.
+                                     0 - Off.
+                                     1 - On. (default)
+                                     2 - Debug: soft sprites drawn opaque,
+                                         green where they keep their
+                                         alpha, red where they fade.
+*  `r_softSpritesScale`             - Depth over which a sprite fades, as a
+                                   fraction of its size, 0.05 to 2. (0.5)
+*  `r_softSpritesStats`             - Print the GPU time of the depth copy
+                                   and of the blended surfaces every N
+                                   frames (also with r_softSprites 0, to
+                                   compare), and "hard sprites": stages of
+                                   eligible sprites drawn without the fade
+                                   (0 unless something is wrong).
+
 Cvars for HDR and tonemapping:
 
  * `r_hdr`                          - Do scene rendering in a framebuffer with
