@@ -49,6 +49,18 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_gunZ", "moves the weapon in your hand down"},
     {"cg_bob", "how much the view bobs as you move"},
     {"cg_kickScale", "how much taking damage kicks the view"},
+    {"cg_lavaBubbles", "lava bubble bursts; requires r_lava 2 or higher\n"
+                       HV("0") "Off\n"
+                       HV("1") "On\n"
+                       HV("2") "On with statistics\n"
+                       HV("3") "On with statistics and a log of visible bursts"},
+    {"cg_lavaLights", "nearby surfaces are lit by lava; requires r_lava 2 or higher\n"
+                      HV("0") "Off\n"
+                      HV("1") "On"},
+    {"cg_lavaSmoke", "smoke rising above lava\n"
+                     HV("0") "Off\n"
+                     HV("1") "On\n"
+                     HV("2") "Only in demos"},
     {"cg_waterWarp", "warps the view under water"},
     {"cg_vignette", "darkens the edges of the screen"},
     {"cg_muzzleFlash", "muzzle flash on your own weapon"},
