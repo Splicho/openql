@@ -295,28 +295,56 @@ char* CON_Input(void) {
 
         return NULL;
     } else if (stdin_active) {
-        int len;
-        fd_set fdset;
-        struct timeval timeout;
+        static char input[MAX_EDIT_LINE];
+        static int inputPos, inputLen, lineLen;
+        static qboolean discardLine;
 
-        FD_ZERO(&fdset);
-        FD_SET(STDIN_FILENO, &fdset);
-        timeout.tv_sec = 0;
-        timeout.tv_usec = 0;
-        if (select(STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) == -1 || !FD_ISSET(STDIN_FILENO, &fdset))
-            return NULL;
+        if (inputPos == inputLen) {
+            fd_set fdset;
+            struct timeval timeout = {0, 0};
 
-        len = read(STDIN_FILENO, text, sizeof(text));
-        if (len == 0) {
-            stdin_active = qfalse;
-            return NULL;
+            FD_ZERO(&fdset);
+            FD_SET(STDIN_FILENO, &fdset);
+            if (select(STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) <= 0)
+                return NULL;
+
+            int len = read(STDIN_FILENO, input, sizeof(input));
+            if (len < 0)
+                return NULL;
+            if (len == 0) {
+                stdin_active = qfalse;
+                if (lineLen == 0)
+                    return NULL;
+                text[lineLen] = '\0';
+                lineLen = 0;
+                return text;
+            }
+            inputPos = 0;
+            inputLen = len;
         }
 
-        if (len < 1)
-            return NULL;
-        text[len - 1] = 0;
-
-        return text;
+        // A pipe read can split a command across frames.
+        while (inputPos < inputLen) {
+            char ch = input[inputPos++];
+            if (ch == '\n') {
+                if (discardLine) {
+                    discardLine = qfalse;
+                    continue;
+                }
+                text[lineLen] = '\0';
+                lineLen = 0;
+                return text;
+            }
+            if (discardLine)
+                continue;
+            if (lineLen == sizeof(text) - 1) {
+                Com_Printf("WARNING: stdin command exceeds %d bytes, discarding line\n", (int)sizeof(text) - 1);
+                lineLen = 0;
+                discardLine = qtrue;
+                continue;
+            }
+            text[lineLen++] = ch;
+        }
     }
     return NULL;
 }

@@ -56,6 +56,14 @@ void GL_BindNullTextures(void) {
 int GL_BindMultiTexture(GLenum texunit, GLenum target, GLuint texture) {
     GLuint tmu = texunit - GL_TEXTURE0;
 
+    // Bind units outside the tracked range without indexing the cache.
+    if (tmu >= NUM_TEXTURE_BUNDLES) {
+        if (target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && target <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z)
+            target = GL_TEXTURE_CUBE_MAP;
+        qglBindMultiTextureEXT(texunit, target, texture);
+        return 1;
+    }
+
     if (glDsaState.textures[tmu] == texture)
         return 0;
 

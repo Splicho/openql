@@ -2473,6 +2473,9 @@ void CG_ShotgunFire(entityState_t* es) {
             vec3_t up;
             VectorSubtract(es->origin2, es->pos.trBase, v);
             VectorNormalize(v);
+            // Match Quake III's muzzle offset.
+            VectorScale(v, 32, v);
+            VectorAdd(es->pos.trBase, v, v);
             VectorSet(up, 0, 0, 8);
             CG_SmokePuff(v, up, 32, 1, 1, 1, 0.33f, 900, cg.time, 0, LEF_PUFF_DONT_SCALE, cgs.media.shotgunSmokePuffShader);
         }

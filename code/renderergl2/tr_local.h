@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "tr_extramath.h"
 #include "tr_fbo.h"
 #include "tr_postprocess.h"
+#include "tr_texunits.h"
 #include "../renderercommon/iqm.h"
 #include "../renderercommon/qgl.h"
 
@@ -325,22 +326,6 @@ typedef struct {
     qboolean isLightmap;
     qboolean isVideoMap;
 } textureBundle_t;
-
-enum {
-    TB_COLORMAP = 0,
-    TB_DIFFUSEMAP = 0,
-    TB_LIGHTMAP = 1,
-    TB_LEVELSMAP = 1,
-    TB_SHADOWMAP3 = 1,
-    TB_NORMALMAP = 2,
-    TB_DELUXEMAP = 3,
-    TB_SHADOWMAP2 = 3,
-    TB_SPECULARMAP = 4,
-    TB_SHADOWMAP = 5,
-    TB_CUBEMAP = 6,
-    TB_SHADOWMAP4 = 6,
-    NUM_TEXTURE_BUNDLES = 7
-};
 
 typedef enum {
     ST_COLORMAP = 0,
