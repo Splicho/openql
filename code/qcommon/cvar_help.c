@@ -393,6 +393,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_forceEnemyWeaponColor", "enemies' weapons take the enemy model's colours"},
     {"cg_forceTeamWeaponColor", "teammates' weapons take the teammate model's colours"},
     {"cg_deadBodyDarken", "darkens dead bodies to " HC("cg_deadBodyColor")},
+    {"cg_deadBodyFade", "milliseconds to blend a player's colours into cg_deadBodyColor after death when cg_deadBodyDarken is enabled; 0 changes the colour immediately"},
     {"cg_deadBodyColor", "colour of dead bodies, as 0xRRGGBBAA"},
     {"cg_playerLean", "players lean into their strafes"},
     {"cg_shadows", "players' shadows"},
@@ -476,6 +477,10 @@ static const cvarHelp_t cvarHelp[] = {
                      HV("2") "Hologram"},
     {"cg_weaponColor_grenade", "colour of grenades, as 0xRRGGBBAA"},
     {"cg_marks", "marks left by shots and explosions on walls"},
+    {"cg_impactDebris", "pieces of the surface fly off where shots hit\n"
+                        HV("0") "Off\n"
+                        HV("1") "On\n"
+                        HV("2") "Only in demos"},
     {"cg_impactMarkTime", "milliseconds those marks stay"},
     {"cg_brassTime", "milliseconds spent shells stay; 0 drops none"},
     {"cg_bubbleTrail", "bubble trails under water"},
