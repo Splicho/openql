@@ -2473,8 +2473,7 @@ void CG_ShotgunFire(entityState_t* es) {
             vec3_t up;
             VectorSubtract(es->origin2, es->pos.trBase, v);
             VectorNormalize(v);
-            // v is only the shot direction here: the puff goes 32 units in front of the muzzle,
-            // as in Quake III (the import dropped these two lines and spawned it at the map origin)
+            // Match Quake III's muzzle offset.
             VectorScale(v, 32, v);
             VectorAdd(es->pos.trBase, v, v);
             VectorSet(up, 0, 0, 8);

@@ -643,11 +643,6 @@ void GLSL_InitUniforms(shaderProgram_t* program) {
     program->uniformBuffer = ri.Malloc(size);
 }
 
-static struct {
-    int samplers;
-    char name[MAX_QPATH];
-} glslBusiest;  // the program with most samplers, for the summary of GLSL_InitGPUShaders
-
 static qboolean GLSL_IsSampler(GLenum type) {
     return (type >= 0x8B5D && type <= 0x8B64) ||  // GL_SAMPLER_1D to GL_SAMPLER_2D_RECT_SHADOW
            (type >= 0x8DC0 && type <= 0x8DC5) ||  // GL_SAMPLER_1D_ARRAY to GL_SAMPLER_CUBE_SHADOW
@@ -666,38 +661,22 @@ static const char* GLSL_SamplerTypeName(GLenum type) {
     }
 }
 
-/*
-Checks the texture units of a linked program, once all its samplers have
-theirs (tr_texunits.h): no two on one unit, and none past what this GL has.
-Costs some queries when the program is loaded, nothing when it draws.  The
-permutations of a program share a name, and a unit is reported once a name.
-*/
-static void GLSL_CheckTextureUnits(GLuint program, const char* effect, const char* pass) {
+// Check the assigned units after linking and setting the sampler uniforms.
+static void GLSL_CheckTextureUnits(GLuint program, const char* name) {
     static char lastName[MAX_QPATH];
-    static unsigned int reported;
+    static int reportedUnits[64];
+    static int numReported;
     struct {
         char name[64];
         GLenum type;
         GLint unit;
     } samplers[64];
-    char name[MAX_QPATH];
-    char* s;
     GLint count = 0, maxUnits = 0, maxStage = 0;
     int i, j, numSamplers = 0, highest = -1;
 
-    // the passes are named by their "#define PASS_X" line
-    if (!Q_strncmp(pass, "#define ", 8))
-        pass += 8;
-    Com_sprintf(name, sizeof(name), "%s%s%s", effect, *pass ? " " : "", pass);
-    for (s = name; *s; s++) {
-        if (*s == '\n') {
-            *s = '\0';
-            break;
-        }
-    }
     if (strcmp(name, lastName)) {
         Q_strncpyz(lastName, name, sizeof(lastName));
-        reported = 0;
+        numReported = 0;
     }
 
     qglGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxUnits);
@@ -706,6 +685,7 @@ static void GLSL_CheckTextureUnits(GLuint program, const char* effect, const cha
 
     for (i = 0; i < count; i++) {
         char uniform[64];
+        char* s;
         GLint size = 0, location;
         GLenum type = 0;
 
@@ -729,15 +709,19 @@ static void GLSL_CheckTextureUnits(GLuint program, const char* effect, const cha
 
     for (i = 0; i < numSamplers; i++) {
         const int unit = samplers[i].unit;
-        const unsigned int bit = 1u << (unit & 31);
 
         highest = MAX(highest, unit);
-        if (reported & bit)
+        for (j = 0; j < numReported; j++) {
+            if (reportedUnits[j] == unit)
+                break;
+        }
+        if (j < numReported)
             continue;
         if (unit < 0 || unit >= maxUnits) {
             ri.Printf(PRINT_ERROR, "ERROR: texture units: program '%s': %s %s is on unit %i, this GL has %i (0 to %i)\n",
                       name, GLSL_SamplerTypeName(samplers[i].type), samplers[i].name, unit, maxUnits, maxUnits - 1);
-            reported |= bit;
+            if (numReported < ARRAY_LEN(reportedUnits))
+                reportedUnits[numReported++] = unit;
             continue;
         }
         for (j = 0; j < i; j++) {
@@ -746,25 +730,22 @@ static void GLSL_CheckTextureUnits(GLuint program, const char* effect, const cha
             ri.Printf(PRINT_ERROR, "ERROR: texture units: program '%s': %s %s and %s %s are both on unit %i: %s (see tr_texunits.h)\n", name,
                       GLSL_SamplerTypeName(samplers[j].type), samplers[j].name, GLSL_SamplerTypeName(samplers[i].type), samplers[i].name, unit,
                       samplers[i].type != samplers[j].type ? "its draws fail" : "they read the same texture");
-            reported |= bit;
+            if (numReported < ARRAY_LEN(reportedUnits))
+                reportedUnits[numReported++] = unit;
             break;
         }
     }
 
-    // the count is over all the stages, so this is a hint: the driver refuses to link a stage that is over
+    // Active uniforms span all stages, so this is only a hint.
     if (numSamplers > maxStage)
         ri.Printf(PRINT_WARNING, "WARNING: texture units: program '%s' reads %i samplers, one stage may read %i\n", name, numSamplers, maxStage);
 
-    if (numSamplers > glslBusiest.samplers) {
-        glslBusiest.samplers = numSamplers;
-        Q_strncpyz(glslBusiest.name, name, sizeof(glslBusiest.name));
-    }
     ri.Printf(PRINT_DEVELOPER, "texture units: %s: %i samplers, highest unit %i\n", name, numSamplers, highest);
 }
 
 void GLSL_FinishGPUShader(shaderProgram_t* program) {
     GLSL_ShowProgramUniforms(program->program);
-    GLSL_CheckTextureUnits(program->program, program->name, "");
+    GLSL_CheckTextureUnits(program->program, program->name);
     GL_CheckErrors();
 }
 
