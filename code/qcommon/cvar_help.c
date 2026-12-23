@@ -1009,6 +1009,10 @@ static const cvarHelp_t cvarHelp[] = {
     {"r_drawSkyFloor", "draws the cloud layer under the sky too"},
     {"r_teleporterFlash", "flashes the screen while teleporting; 0 leaves it black"},
     {"r_lodScale", "distance at which models lose detail: more keeps it longer"},
+    {"cg_lightFx", "dynamic lights from weapons, projectiles and impacts\n"
+                   HV("0") "Off\n"
+                   HV("1") "On"},
+    {"cg_lightFxRailBeam", "strength of the light along rail shots when cg_lightFx is enabled; 0 disables it, 1 is normal strength, and higher values brighten it"},
     {"r_dynamiclight", "dynamic lights from explosions and shots"},
     {"r_flares", "light flares"},
     {"r_railWidth", "width of the rail trail's spiral"},
