@@ -397,6 +397,25 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_playerLean", "players lean into their strafes"},
     {"cg_shadows", "players' shadows"},
     {"cg_deferPlayers", "puts off loading a new player's model until a quiet moment"},
+    {"cg_gore", "amount of enhanced blood effects; requires cg_blood\n"
+                HV("0") "Off\n"
+                HV("1") "Reduced\n"
+                HV("2") "Full"},
+    {"cg_goreMarkTime", "how long blood stains last in milliseconds; a positive value enables stains. With 0, blood running on surfaces can still create stains that use cg_impactMarkTime"},
+    {"cg_goreMask", "opaque blood stain masks on renderers that support them\n"
+                    HV("0") "Off\n"
+                    HV("1") "On\n"
+                    HV("2") "Only in demos"},
+    {"cg_goreQuality", "detail and simulation budget of enhanced blood effects\n"
+                       HV("0") "Low, without fluid simulation\n"
+                       HV("1") "Standard\n"
+                       HV("2") "High, with more particles"},
+    {"cg_goreRun", "blood runs down walls\n"
+                   HV("0") "Off\n"
+                   HV("1") "On"},
+    {"cg_goreWater", "blood forms clouds in water\n"
+                     HV("0") "Off\n"
+                     HV("1") "On"},
     {"cg_blood", "blood effects"},
     {"cg_useQ3gibs", "1 uses Quake 3 body-part gibs and blood when the optional gore pack is installed; 0 uses Quake Live impact sparks instead"},
     {"cg_fxfile", "path to the .fx effect script loaded at map start, for example scripts/q3mme.fx; use fxload after changing it"},
