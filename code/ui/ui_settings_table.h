@@ -46,7 +46,9 @@ static const stOption_t stOpts_r_picmip[] = {{"Low", "8"}, {"Medium", "2"}, {"Hi
 static const stOption_t stOpts_r_enablebloom[] = {{"Off", "0"}, {"On (One Pass)", "1"}, {"On (Two Passes)", "2"}};
 static const stOption_t stOpts_cl_renderer[] = {{"OpenGL 1", "opengl1"}, {"OpenGL 2", "opengl2"}};
 static const stOption_t stOpts_effectmode[] = {{"Off", "0"}, {"Always", "1"}, {"Demos Only", "2"}};
-static const stOption_t stOpts_r_filmlut[] = {{"None", ""}, {"Subtle Film", "filmic"}, {"Quake", "quake"}, {"Teal & Orange", "teal_orange"}, {"Cold Steel", "steel"}, {"Warm Golden", "golden"}, {"Bleach Bypass", "bleach_bypass"}, {"Gritty", "gritty"}, {"Punchy", "punchy"}, {"Neutral (Test)", "neutral"}};
+static const stOption_t stOpts_r_filmlut[] = {
+    {"None", ""}, {"Subtle Film", "filmic"}, {"Natural", "natural"}, {"Teal & Orange", "teal_orange"}
+};
 static const stOption_t stOpts_r_dlightmode[] = {{"Classic", "0"}, {"Per Pixel", "1"}, {"Per Pixel + Shadows", "2"}};
 static const stOption_t stOpts_r_sunshadows[] = {{"Off", "0"}, {"Maps Built For It", "1"}, {"Any Map With A Sun", "2"}};
 static const stOption_t stOpts_r_ext_framebuffer_multisample[] = {{"Off", "0"}, {"2x", "2"}, {"4x", "4"}, {"8x", "8"}};

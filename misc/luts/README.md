@@ -19,7 +19,7 @@ From the console:
 | cvar                | default | meaning |
 |---------------------|---------|---------|
 | `r_film`            | `0`     | 0 off, 1 always, 2 only while a demo plays. The LUT is part of the film look. |
-| `r_filmLut`         | (empty) | The LUT. A bare name (`quake`) loads `luts/quake.cube` (or `.png`/`.tga`); a path with a `/` (`mylooks/night.cube`) loads that file. Empty: no LUT. |
+| `r_filmLut`         | (empty) | The LUT. A bare name (`filmic`) loads `luts/filmic.cube` (or `.png`/`.tga`); a path with a `/` (`mylooks/night.cube`) loads that file. Empty: no LUT. |
 | `r_filmLutStrength` | `1`     | 0 to 1: how much of the look to blend in. |
 | `r_filmLutPerMap`   | `1`     | When a map has its own `luts/maps/<mapname>.cube` (or `.png`), use it instead of `r_filmLut` on that map. |
 | `filmLutReload`     | command | Read the current LUT file again (after you change it on disk). |
@@ -29,15 +29,8 @@ Shipped looks (in `pak01.pk3`, folder `luts/`):
 | name            | look |
 |-----------------|------|
 | `filmic`        | Subtle film: gentle S curve, soft highlights, a little warmth. A safe default. |
-| `quake`         | Tuned for Quake Live maps: richer rust and brown, cooler grey stone, more depth. |
 | `natural`       | Photographic: neutral balance, gentle filmic toe and shoulder, highlights that lose colour near white (like ACES), the most saturated colours eased a little. Only scales colours or moves them towards their grey, so no hue shifts (skin and blood keep theirs). |
 | `teal_orange`   | Blockbuster: warm skin, fire and rust; teal shadows and walls. |
-| `steel`         | Cold blue steel: cool, less colour, firm contrast. |
-| `golden`        | Warm golden hour: amber highlights, soft contrast. |
-| `bleach_bypass` | Silvery, high contrast, little colour. |
-| `gritty`        | Half the colour, hard mid tones, matte blacks. |
-| `punchy`        | Deep blacks and vivid colour. |
-| `neutral`       | No change at all (for testing). |
 
 Your own LUTs go in a `luts/` folder inside the `baseq3/` folder that holds
 your `qzconfig.cfg` (your game home), or inside any pk3 under `luts/`. Set `r_filmLut` to the file name without
@@ -118,12 +111,14 @@ python3 misc/luts/make_luts.py preview my_look.cube screenshot.png out.png
 
 The presets are code in `make_luts.py` (`p_filmic`, `p_quake`, ...), built
 from a few simple steps (contrast curve, saturation, white balance, split
-toning, hue pulls). Edit one and rebuild them all with:
+toning, hue pulls). Edit one and rebuild the shipped looks with:
 
 ```sh
-python3 misc/luts/make_luts.py presets          # writes content/pak01/luts/*.cube
+python3 misc/luts/make_luts.py presets --only filmic natural teal_orange
 python3 misc/luts/make_luts.py list             # what each one does
 ```
+
+Use `presets --out <directory>` to generate the full set of looks.
 
 `make` packs `content/pak01` into `pak01.pk3`. The script needs only Python 3
 and numpy (Pillow is used for non PNG images if it is installed).
