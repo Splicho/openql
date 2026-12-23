@@ -426,6 +426,34 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_screenDamageAlpha", "strength of the flash when an enemy hurts you"},
     {"cg_screenDamageAlpha_Team", "strength of the flash when a teammate hurts you"},
 
+    {"cg_eventFxImpacts", "extra effects where shots strike surfaces\n"
+                          HV("0") "Off\n"
+                          HV("1") "On\n"
+                          HV("2") "Only in demos"},
+    {"cg_eventFxJumpPad", "extra effects when a player uses a jump pad\n"
+                          HV("0") "Off\n"
+                          HV("1") "On\n"
+                          HV("2") "Only in demos"},
+    {"cg_eventFxLightning", "extra effects at the end of the lightning beam\n"
+                            HV("0") "Off\n"
+                            HV("1") "On\n"
+                            HV("2") "Only in demos"},
+    {"cg_eventFxRail", "extra effects along rail shots\n"
+                       HV("0") "Off\n"
+                       HV("1") "On\n"
+                       HV("2") "Only in demos"},
+    {"cg_eventFxTeleport", "extra effects when a player teleports or respawns\n"
+                           HV("0") "Off\n"
+                           HV("1") "On\n"
+                           HV("2") "Only in demos"},
+    {"cg_smoke", "smoke rendering mode; falls back to the best mode the renderer supports\n"
+                 HV("0") "Off\n"
+                 HV("1") "Flat smoke\n"
+                 HV("2") "Volumetric smoke"},
+    {"cg_muzzleSmoke", "a puff of smoke at the gun when it fires; requires cg_smoke\n"
+                       HV("0") "Off\n"
+                       HV("1") "On"},
+    {"cg_shotSmoke", "smoke strength along machinegun, shotgun, heavy machinegun and chaingun shots; requires cg_smoke and accepts 0 to 2, including fractions. 0 disables it"},
     {"cg_railStyle", "rail trail\n"
                      HV("1") "Beam\n"
                      HV("2") "Spiral"},
