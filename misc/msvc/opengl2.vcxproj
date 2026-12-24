@@ -149,6 +149,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -172,6 +174,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -240,6 +243,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -263,6 +268,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -336,6 +342,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -359,6 +367,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -414,6 +423,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -437,6 +448,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -492,6 +504,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -515,6 +529,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -570,6 +585,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_vp.glsl ..\..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\film_fp.glsl ..\..\build\dynamic\renderergl2\film_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dof_fp.glsl ..\..\build\dynamic\renderergl2\dof_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..\build\dynamic\renderergl2\refract_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_fp.glsl ..\..\build\dynamic\renderergl2\fogpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fogpass_vp.glsl ..\..\build\dynamic\renderergl2\fogpass_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\generic_fp.glsl ..\..\build\dynamic\renderergl2\generic_fp.c
@@ -593,6 +610,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl ..\..\build\dynamic\renderergl2\dshadow_common.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -644,6 +662,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\build\dynamic\renderergl2\film_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\dof_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\refract_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\dlightvol_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\dlightvol_vp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\fogpass_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\fogpass_vp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\generic_fp.c" />
@@ -738,6 +758,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\code\renderergl2\tr_film.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_dof.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_refract.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_dlightvol.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_flares.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_glsl.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_image.c" />
@@ -769,6 +790,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\code\zlib\inflate.c" />
     <ClCompile Include="..\..\code\zlib\inftrees.c" />
     <ClCompile Include="..\..\code\zlib\zutil.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\dshadow_common.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_dlightshadow.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\cgame\tr_types.h" />
