@@ -204,6 +204,7 @@ typedef struct centity_s {
 
     vec3_t lerpOrigin;
     vec3_t lerpAngles;
+    qboolean demoLogged; /* tooling: missile launch already logged */
 } centity_t;
 
 typedef struct markPoly_s {
@@ -754,6 +755,7 @@ typedef struct {
     int soundBufferDelay[MAX_SOUNDBUFFER];
     qboolean soundBufferLocked;
     qboolean seeking;
+    qboolean seekStep;   // inside CG_DemoSeekStep: no event is played
     int joinMenuCloseTime;
 
     int voiceChatTime;
@@ -2261,6 +2263,9 @@ localEntity_t* CG_MakeExplosion(vec3_t origin, vec3_t dir, qhandle_t hModel, qha
 
 void CG_ProcessSnapshots(void);
 void CG_DemoRewind(int snapshotNum, int serverCommandSequence);
+void CG_DemoSeekStep(int serverTime);
+void CG_DemoState_f(void);
+qboolean CG_PlayerUsesEnemyColors(int clientNum);
 
 void CG_LoadingString(const char* s);
 void CG_LoadingItem(int itemNum);
@@ -2329,6 +2334,21 @@ void trap_Cvar_Update(vmCvar_t* vmCvar);
 void trap_Cvar_Set(const char* var_name, const char* value);
 void trap_Cvar_VariableStringBuffer(const char* var_name, char* buffer, int bufsize);
 float trap_Cvar_VariableValue(const char* var_name);
+
+/* cg_demolog.c (tooling) */
+void CG_DemoLogSnapshot(void);
+void CG_DemoLogEvent(centity_t* cent, int event, const vec3_t position);
+void CG_DemoLogClients(void);
+
+/* cg_director.c (tooling) */
+qboolean CG_DirectorActive(void);
+qboolean CG_DirectorThirdPerson(void);
+void CG_DirectorView(void);
+void CG_DirectorDraw2D(void);
+void CG_Director_f(void);
+qboolean CG_DirectorHidesClient(int clientNum);
+int CG_DirectorListener(int fallback);
+void CG_DirectorLerpEntity(centity_t* cent);
 
 int trap_Argc(void);
 void trap_Argv(int n, char* buffer, int bufferLength);
