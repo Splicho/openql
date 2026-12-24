@@ -1445,6 +1445,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_image_tga.o \
   $(B)/renderergl2/tr_image_dds.o \
   $(B)/renderergl2/tr_init.o \
+  $(B)/renderergl2/tr_lava.o \
   $(B)/renderergl2/tr_light.o \
   $(B)/renderergl2/tr_main.o \
   $(B)/renderergl2/tr_marks.o \
@@ -1454,13 +1455,17 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_noise.o \
   $(B)/renderergl2/tr_postprocess.o \
   $(B)/renderergl2/tr_refract.o \
+  $(B)/renderergl2/tr_caustics.o \
+  $(B)/renderergl2/tr_heathaze.o \
   $(B)/renderergl2/tr_qlpost.o \
   $(B)/renderergl2/tr_scene.o \
   $(B)/renderergl2/tr_shade.o \
   $(B)/renderergl2/tr_shade_calc.o \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
+  $(B)/renderergl2/tr_smoke.o \
   $(B)/renderergl2/tr_sky.o \
+  $(B)/renderergl2/tr_edgechip.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1483,6 +1488,11 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/down4x_fp.o \
   $(B)/renderergl2/glsl/down4x_vp.o \
   $(B)/renderergl2/glsl/film_fp.o \
+  $(B)/renderergl2/glsl/lava_common.o \
+  $(B)/renderergl2/glsl/lava_fp.o \
+  $(B)/renderergl2/glsl/lava_sim_fp.o \
+  $(B)/renderergl2/glsl/lava_sim_vp.o \
+  $(B)/renderergl2/glsl/lava_vp.o \
   $(B)/renderergl2/glsl/fogpass_fp.o \
   $(B)/renderergl2/glsl/fogpass_vp.o \
   $(B)/renderergl2/glsl/generic_fp.o \
@@ -1495,6 +1505,12 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowfill_vp.o \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
+  $(B)/renderergl2/glsl/smoke_composite_fp.o \
+  $(B)/renderergl2/glsl/smoke_fullscreen_vp.o \
+  $(B)/renderergl2/glsl/smoke_march_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_vp.o \
+  $(B)/renderergl2/glsl/smoke_sim_cp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
   $(B)/renderergl2/glsl/ssao_vp.o \
   $(B)/renderergl2/glsl/texturecolor_fp.o \
@@ -1503,6 +1519,10 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/tonemap_vp.o \
   $(B)/renderergl2/glsl/qlpost_vp.o \
   $(B)/renderergl2/glsl/refract_fp.o \
+  $(B)/renderergl2/glsl/caustics_vp.o \
+  $(B)/renderergl2/glsl/caustics_fp.o \
+  $(B)/renderergl2/glsl/heathaze_fp.o \
+  $(B)/renderergl2/glsl/lavasmoke_fp.o \
   $(B)/renderergl2/glsl/qlcolorcorrect_fp.o \
   $(B)/renderergl2/glsl/qlbrightpass_fp.o \
   $(B)/renderergl2/glsl/qlblur_fp.o \
@@ -1939,12 +1959,16 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_draw.o \
   $(B)/$(BASEGAME)/cgame/cg_drawtools.o \
   $(B)/$(BASEGAME)/cgame/cg_effects.o \
+  $(B)/$(BASEGAME)/cgame/cg_eventfx.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_lavafx.o \
+  $(B)/$(BASEGAME)/cgame/cg_smoke.o \
+  $(B)/$(BASEGAME)/cgame/cg_ambient.o \
   $(B)/$(BASEGAME)/cgame/cg_players.o \
   $(B)/$(BASEGAME)/cgame/cg_playerstate.o \
   $(B)/$(BASEGAME)/cgame/cg_predict.o \

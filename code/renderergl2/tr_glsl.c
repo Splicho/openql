@@ -56,11 +56,15 @@ extern const char* fallbackShader_depthhaze_fp;
 extern const char* fallbackShader_film_fp;
 extern const char* fallbackShader_dof_fp;
 extern const char* fallbackShader_refract_fp;
+extern const char* fallbackShader_heathaze_fp;
+extern const char* fallbackShader_lavasmoke_fp;
 extern const char* fallbackShader_qlpost_vp;
 extern const char* fallbackShader_qlcolorcorrect_fp;
 extern const char* fallbackShader_qlbrightpass_fp;
 extern const char* fallbackShader_qlblur_fp;
 extern const char* fallbackShader_qlcombine_fp;
+extern const char* fallbackShader_caustics_vp;
+extern const char* fallbackShader_caustics_fp;
 
 typedef struct uniformInfo_s {
     char* name;
@@ -648,6 +652,80 @@ void GLSL_FinishGPUShader(shaderProgram_t* program) {
     GL_CheckErrors();
 }
 
+/*
+Video capture: byte i of a top-down I420 frame (Y plane, U, V) made from the
+colour corrected frame with swscale's integer bt709 limited range arithmetic
+(VIDEO_K* in tr_local.h); four bytes per output texel, see RB_VideoYuvConvert.
+The texture's row 0 is the bottom row of the image. Needs GLSL 1.30.
+*/
+static const char* videoYuvShaderText =
+    "uniform sampler2D u_TextureMap;\n"
+    "\n"
+    "ivec3 VideoTexel(ivec2 p)\n"
+    "{\n"
+    "	return ivec3(texelFetch(u_TextureMap, p, 0).rgb * 255.0 + 0.5);\n"
+    "}\n"
+    "\n"
+    "int VideoByte(ivec2 size, int i)\n"
+    "{\n"
+    "	int lumaSize = size.x * size.y;\n"
+    "	int cw = size.x / 2;\n"
+    "	int chromaSize = cw * (size.y / 2);\n"
+    "	ivec3 k = VIDEO_KU;\n"
+    "	ivec3 c;\n"
+    "	ivec2 p;\n"
+    "	int row;\n"
+    "\n"
+    "	if (i < lumaSize) {\n"
+    "		row = i / size.x;\n"
+    "		c = VideoTexel(ivec2(i - row * size.x, size.y - 1 - row));\n"
+    "		return ((c.r * VIDEO_KY.r + c.g * VIDEO_KY.g + c.b * VIDEO_KY.b) >> 15) + 16;\n"
+    "	}\n"
+    "	i -= lumaSize;\n"
+    "	if (i >= chromaSize) {\n"
+    "		i -= chromaSize;\n"
+    "		k = VIDEO_KV;\n"
+    "	}\n"
+    "	row = i / cw;\n"
+    "	p = ivec2((i - row * cw) * 2, size.y - 2 - row * 2);\n"
+    "	c = (VideoTexel(p) + VideoTexel(p + ivec2(1, 0)) + VideoTexel(p + ivec2(0, 1)) + VideoTexel(p + ivec2(1, 1))) / 4;\n"
+    "	return (c.r * k.r + c.g * k.g + c.b * k.b + (128 << 15)) >> 15;\n"
+    "}\n"
+    "\n"
+    "void main()\n"
+    "{\n"
+    "	ivec2 size = textureSize(u_TextureMap, 0);\n"
+    "	int i = int(gl_FragCoord.y) * size.x + int(gl_FragCoord.x) * 4;\n"
+    "\n"
+    "	gl_FragColor = vec4(VideoByte(size, i), VideoByte(size, i + 1), VideoByte(size, i + 2), VideoByte(size, i + 3)) / 255.0;\n"
+    "}\n";
+
+/* made on the first video frame captured in I420; qfalse when the GPU cannot run it */
+qboolean GLSL_InitVideoYuvShader(void) {
+    char extradefines[256];
+
+    if (tr.videoYuvShader.program) {
+        return qtrue;
+    }
+    if (qglesMajorVersion >= 1 || glRefConfig.glslMajorVersion < 1 ||
+        (glRefConfig.glslMajorVersion == 1 && glRefConfig.glslMinorVersion < 30)) {
+        return qfalse;
+    }
+
+    Com_sprintf(extradefines, sizeof(extradefines),
+                "#define VIDEO_KY ivec3(%d, %d, %d)\n#define VIDEO_KU ivec3(%d, %d, %d)\n#define VIDEO_KV ivec3(%d, %d, %d)\n",
+                VIDEO_KY_R, VIDEO_KY_G, VIDEO_KY_B, VIDEO_KU_R, VIDEO_KU_G, VIDEO_KU_B, VIDEO_KV_R, VIDEO_KV_G, VIDEO_KV_B);
+    if (!GLSL_InitGPUShader(&tr.videoYuvShader, "videoyuv", ATTR_POSITION | ATTR_TEXCOORD, qtrue, extradefines, qtrue,
+                            fallbackShader_qlpost_vp, videoYuvShaderText)) {
+        return qfalse;
+    }
+    GLSL_InitUniforms(&tr.videoYuvShader);
+    GLSL_SetUniformInt(&tr.videoYuvShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+    GLSL_FinishGPUShader(&tr.videoYuvShader);
+
+    return qtrue;
+}
+
 void GLSL_SetUniformInt(shaderProgram_t* program, int uniformNum, GLint value) {
     GLint* uniforms = program->uniforms;
     GLint* compare = (GLint*)(program->uniformBuffer + program->uniformBufferOffsets[uniformNum]);
@@ -1020,6 +1098,8 @@ void GLSL_InitGPUShaders(void) {
             switch (lightType) {
                 case LIGHTDEF_USE_LIGHTMAP:
                     Q_strcat(extradefines, 1024, "#define USE_LIGHTMAP\n");
+                    if (r_edgeChip->integer)
+                        Q_strcat(extradefines, 1024, "#define USE_EDGECHIP\n");
                     if (r_deluxeMapping->integer && !fastLight)
                         Q_strcat(extradefines, 1024, "#define USE_DELUXEMAP\n");
                     attribs |= ATTR_LIGHTCOORD | ATTR_LIGHTDIRECTION;
@@ -1284,6 +1364,79 @@ void GLSL_InitGPUShaders(void) {
         numEtcShaders++;
     }
 
+    /*
+    the water caustic pass (r_caustics): always built (three small programs),
+    so it switches on without a restart
+    */
+    for (i = 0; i < CAUSTICSDEF_COUNT; i++) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD | ATTR_LIGHTCOORD | ATTR_COLOR | ATTR_NORMAL;
+        extradefines[0] = '\0';
+
+        if (i == CAUSTICSDEF_VERTEX_ANIMATION) {
+            if (!glRefConfig.gpuVertexAnimation)
+                continue;
+            Q_strcat(extradefines, 1024, "#define USE_VERTEX_ANIMATION\n");
+            attribs |= ATTR_POSITION2 | ATTR_NORMAL2;
+        } else if (i == CAUSTICSDEF_BONE_ANIMATION) {
+            if (!glRefConfig.glslMaxAnimatedBones)
+                continue;
+            Q_strcat(extradefines, 1024, va("#define USE_BONE_ANIMATION\n#define MAX_GLSL_BONES %d\n", glRefConfig.glslMaxAnimatedBones));
+            attribs |= ATTR_BONE_INDEXES | ATTR_BONE_WEIGHTS;
+        }
+
+        if (!GLSL_InitGPUShader(&tr.causticsShader[i], "caustics", attribs, qtrue, extradefines, qtrue, fallbackShader_caustics_vp, fallbackShader_caustics_fp)) {
+            ri.Printf(PRINT_WARNING, "Could not load the caustics shader: r_caustics is off\n");
+            break;
+        }
+
+        GLSL_InitUniforms(&tr.causticsShader[i]);
+
+        GLSL_SetUniformInt(&tr.causticsShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
+        GLSL_SetUniformInt(&tr.causticsShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+
+        GLSL_FinishGPUShader(&tr.causticsShader[i]);
+
+        numEtcShaders++;
+    }
+
+    /* heat haze over lava: optional in the same way */
+    if (r_heatHaze->integer) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.heatHazeShader, "heathaze", attribs, qtrue, extradefines, qtrue, fallbackShader_qlpost_vp, fallbackShader_heathaze_fp)) {
+            ri.Error(ERR_FATAL, "Could not load heathaze shader!");
+        }
+
+        GLSL_InitUniforms(&tr.heatHazeShader);
+
+        GLSL_SetUniformInt(&tr.heatHazeShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+        GLSL_SetUniformInt(&tr.heatHazeShader, UNIFORM_SCREENDEPTHMAP, TB_LIGHTMAP);
+
+        GLSL_FinishGPUShader(&tr.heatHazeShader);
+
+        numEtcShaders++;
+    }
+
+    /* smoke over lava: the game asks for it (cg_lavaSmoke), so always ready;
+       it only needs the scene depth */
+    if (glRefConfig.framebufferObject) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.lavaSmokeShader, "lavasmoke", attribs, qtrue, extradefines, qtrue, fallbackShader_qlpost_vp, fallbackShader_lavasmoke_fp)) {
+            ri.Error(ERR_FATAL, "Could not load lavasmoke shader!");
+        }
+
+        GLSL_InitUniforms(&tr.lavaSmokeShader);
+
+        GLSL_SetUniformInt(&tr.lavaSmokeShader, UNIFORM_SCREENDEPTHMAP, TB_COLORMAP);
+
+        GLSL_FinishGPUShader(&tr.lavaSmokeShader);
+
+        numEtcShaders++;
+    }
+
     if (r_colorCorrectActive->integer) {
         attribs = ATTR_POSITION | ATTR_TEXCOORD;
 
@@ -1541,10 +1694,15 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.filmShader);
     GLSL_DeleteGPUShader(&tr.dofShader);
     GLSL_DeleteGPUShader(&tr.refractShader);
+    GLSL_DeleteGPUShader(&tr.heatHazeShader);
+    GLSL_DeleteGPUShader(&tr.lavaSmokeShader);
+    for (i = 0; i < CAUSTICSDEF_COUNT; i++)
+        GLSL_DeleteGPUShader(&tr.causticsShader[i]);
     for (i = 0; i < 4; i++)
         GLSL_DeleteGPUShader(&tr.qlColorCorrectShader[i]);
 
     GLSL_DeleteGPUShader(&tr.qlBrightPassShader);
+    GLSL_DeleteGPUShader(&tr.videoYuvShader);
 
     for (i = 0; i < 2; i++) {
         GLSL_DeleteGPUShader(&tr.qlBlurShader[i]);

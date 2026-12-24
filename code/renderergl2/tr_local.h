@@ -82,6 +82,18 @@ typedef struct dlight_s {
     int additive;
 } dlight_t;
 
+// A box of hot air over lava (RT_HEATVOLUME): see tr_heathaze.c.
+#define MAX_HEATVOLUMES 16
+
+typedef struct {
+    vec3_t mins;    // z: the lava surface
+    vec3_t maxs;    // z: as high as the heat reaches
+    float haze;     // shimmer strength, 0 to 4
+    float smoke;    // smoke density, 0 to 4
+    vec3_t color;   // light of the lava on the smoke, 0 to 1
+    float soft;     // fade at the sides, world units
+} heatVolume_t;
+
 typedef struct {
     refEntity_t e;
 
@@ -550,6 +562,14 @@ enum {
     SHADOWMAPDEF_COUNT = 0x0004
 };
 
+/* the water caustic pass (r_caustics) */
+enum {
+    CAUSTICSDEF_STATIC = 0,
+    CAUSTICSDEF_VERTEX_ANIMATION,
+    CAUSTICSDEF_BONE_ANIMATION,
+    CAUSTICSDEF_COUNT
+};
+
 enum {
     GLSL_INT,
     GLSL_FLOAT,
@@ -728,6 +748,9 @@ typedef struct {
 
     float autoExposureMinMax[2];
     float toneMinAvgMaxLinear[3];
+
+    int numHeatVolumes;
+    heatVolume_t heatVolumes[MAX_HEATVOLUMES];
 } trRefdef_t;
 
 #define MAX_SKIN_SURFACES 256
@@ -806,6 +829,7 @@ typedef enum {
     SF_ENTITY,
     SF_VAO_MDVMESH,
     SF_VAO_IQM,
+    SF_EDGECHIP,  // r_edgeChip: a chipped world surface in the static VAO of tr_edgechip.c
 
     SF_NUM_SURFACE_TYPES,
     SF_MAX = 0x7fffffff
@@ -879,6 +903,23 @@ typedef struct srfBspSurface_s {
     float* widthLodError;
     float* heightLodError;
 } srfBspSurface_t;
+
+// r_edgeChip: a chipped world surface, a range of the static edge chip VAO (tr_edgechip.c)
+typedef struct srfEdgeChip_s {
+    surfaceType_t surfaceType;
+    int dlightBits;
+    int pshadowBits;
+    int firstIndex, numIndexes;  // GL_UNSIGNED_INT indexes
+    int numNetIndexes;  // the end of the range above: the safety nets, drawn pushed back in depth
+    int numVerts;
+    // the chamfers alone (the end of the range above), drawn for a chipped
+    // neighbour when this surface is not drawn chipped itself
+    struct srfEdgeChip_s* chamfers;
+    struct msurface_s** partners;  // surfaces sharing a chipped edge with this one
+    int numPartners;
+    int drawnView;  // tr.viewCount when drawn chipped
+    vec3_t bounds[2];  // of the surface, with the chips (r_caustics picks surfaces by it)
+} srfEdgeChip_t;
 
 typedef struct {
     vec3_t translate;
@@ -1000,6 +1041,7 @@ typedef struct msurface_s {
     cullinfo_t cullinfo;
 
     surfaceType_t* data;
+    surfaceType_t* chipData;  // r_edgeChip: the same surface with chipped edges (tr_edgechip.c), or NULL
 } msurface_t;
 
 #define CONTENTS_NODE -1
@@ -1333,9 +1375,12 @@ typedef struct {
     qboolean depthFill;
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
+    qboolean causticFill;    /* the depth fill in progress is the water caustic pass (r_caustics) */
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
+
+    qboolean videoAccumReady; /* screenScratchFbo holds the motion blurred video frame to capture */
 } backEndState_t;
 
 typedef struct {
@@ -1373,6 +1418,7 @@ typedef struct {
     image_t* sunRaysImage;
     image_t* renderDepthImage;
     image_t* waterDepthImage;
+    image_t* causticsImage;  // the tileable caustic net of r_caustics
     image_t* pshadowMaps[MAX_DRAWN_PSHADOWS];
     image_t* screenScratchImage;
     image_t* textureScratchImage[2];
@@ -1394,6 +1440,12 @@ typedef struct {
     FBO_t* depthFbo;
     FBO_t* pshadowFbos[MAX_DRAWN_PSHADOWS];
     FBO_t* screenScratchFbo;
+    image_t* videoAccumImage; /* motion blur sum of video sub-frames, created on first use */
+    FBO_t* videoAccumFbo;
+    image_t* videoYuvImage; /* a video frame packed as I420 bytes, 4 per texel; created on first use */
+    FBO_t* videoYuvFbo;
+    shaderProgram_t videoYuvShader;
+    qboolean videoYuvTried; /* the shader and target were made (or failed) once */
     FBO_t* waterDepthFbo;
     FBO_t* textureScratchFbo[2];
     FBO_t* quarterFbo[2];
@@ -1436,6 +1488,7 @@ typedef struct {
     shaderProgram_t dlightShader[DLIGHTDEF_COUNT];
     shaderProgram_t lightallShader[LIGHTDEF_COUNT];
     shaderProgram_t shadowmapShader[SHADOWMAPDEF_COUNT];
+    shaderProgram_t causticsShader[CAUSTICSDEF_COUNT];
     shaderProgram_t pshadowShader;
     shaderProgram_t down4xShader;
     shaderProgram_t bokehShader;
@@ -1447,6 +1500,8 @@ typedef struct {
     shaderProgram_t filmShader;
     shaderProgram_t dofShader;
     shaderProgram_t refractShader;
+    shaderProgram_t heatHazeShader;
+    shaderProgram_t lavaSmokeShader;
     shaderProgram_t depthBlurShader[4];
     shaderProgram_t testcubeShader;
 
@@ -1483,6 +1538,12 @@ typedef struct {
 
     frontEndCounters_t pc;
     int frontEndMsec;
+
+    // this frame so far: a scene that only simulated (RDF_SIMULATE), and
+    // anything really drawn (a scene, 2D); a frame with the first and not
+    // the second is not presented
+    qboolean frameSimulated;
+    qboolean frameDrawn;
 
     model_t* models[MAX_MOD_KNOWN];
     int numModels;
@@ -1579,6 +1640,7 @@ extern cvar_t* r_picmip;
 extern cvar_t* r_picmipExplosions;
 extern cvar_t* r_finish;
 extern cvar_t* r_maxQueuedFrames;
+extern cvar_t* r_videoReadbackBuffers;
 extern cvar_t* r_textureMode;
 extern cvar_t* r_offsetFactor;
 extern cvar_t* r_offsetUnits;
@@ -1860,6 +1922,29 @@ skin_t* R_GetSkinByHandle(qhandle_t hSkin);
 int R_ComputeLOD(trRefEntity_t* ent);
 
 const void* RB_TakeVideoFrameCmd(const void* data);
+const void* RB_AccumulateVideoFrameCmd(const void* data);
+qboolean RE_AccumulateVideoFrame(int subFrame, int numSubFrames, float weight);
+void RE_CaptureVideoFrame(int width, int height, byte* captureBuffer, byte* encodeBuffer, int format);
+void RE_FlushVideoFrames(void);
+void R_VideoReadbackShutdown(void);
+qboolean RB_VideoYuvConvert(int width, int height);
+
+/*
+bt709 limited range RGB -> Y'CbCr in 1/32768 units: the integer arithmetic of
+ffmpeg's swscale for bgr24 -> yuv420p (scale=out_color_matrix=bt709:
+out_range=tv), checked byte for byte against ffmpeg 9. Y = (KY . rgb >> 15) + 16;
+U and V use the floored 2x2 average of each channel: (K . rgb >> 15) + 128.
+*/
+#define VIDEO_KY_R 5983
+#define VIDEO_KY_G 20127
+#define VIDEO_KY_B 2032
+#define VIDEO_KU_R (-3298)
+#define VIDEO_KU_G (-11094)
+#define VIDEO_KU_B 14392
+#define VIDEO_KV_R 14392
+#define VIDEO_KV_G (-13073)
+#define VIDEO_KV_B (-1320)
+qboolean GLSL_InitVideoYuvShader(void);
 
 shader_t* R_FindShader(const char* name, int lightmapIndex, qboolean mipRawImage);
 shader_t* R_FindShaderEx(const char* name, int lightmapIndex, qboolean mipRawImage, int realLightmapIndex);
@@ -2092,6 +2177,7 @@ typedef struct {
 
 typedef struct {
     int commandId;
+    qboolean present;   // qfalse: a frame that only simulated (RDF_SIMULATE) and drew nothing
 } swapBuffersCommand_t;
 
 typedef struct {
@@ -2134,7 +2220,16 @@ typedef struct {
     byte* captureBuffer;
     byte* encodeBuffer;
     qboolean motionJpeg;
+    int format;     /* VIDEOFRAME_BGR or VIDEOFRAME_I420 */
+    qboolean async; /* through the pixel buffer ring: handed over a few frames later */
 } videoFrameCommand_t;
+
+typedef struct {
+    int commandId;
+    int subFrame;
+    int numSubFrames;
+    float weight;
+} videoAccumCommand_t;
 
 typedef struct {
     int commandId;
@@ -2162,6 +2257,10 @@ typedef struct {
     int commandId;
 } exportCubemapsCommand_t;
 
+typedef struct {
+    int commandId;
+} smokeSimulateCommand_t;
+
 typedef enum {
     RC_END_OF_LIST,
     RC_SET_COLOR,
@@ -2175,9 +2274,11 @@ typedef enum {
     RC_CLEARDEPTH,
     RC_CAPSHADOWMAP,
     RC_POSTPROCESS,
+    RC_SMOKE_SIMULATE,
     RC_EXPORT_CUBEMAPS,
     RC_BLOOM_SCENE,
-    RC_BLOOM
+    RC_BLOOM,
+    RC_VIDEOACCUM
 } renderCommand_t;
 
 typedef struct {
@@ -2217,6 +2318,20 @@ qboolean R_CaptureGammaCorrect(void);
 
 /* distance haze */
 void R_DepthHazeInit(void);
+
+/* missile smoke (tr_smoke.c) */
+void R_SmokeInit(void);
+void R_SmokeShutdown(void);
+int R_SmokeMode(void);
+void R_SmokeAddEvent(const refEntity_t* ent);
+void R_SmokeBeginScene(const trRefdef_t* refdef);
+void RB_Smoke(FBO_t* fbo, ivec4_t box);
+int RB_SmokeOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_SmokeMidScene(void);
+void R_AddSmokeSimulateCmd(void);
+const void* RB_SmokeSimulate(const void* data);
+qboolean R_SmokeLightGrid(GLuint tex[3], vec3_t scale, vec3_t offset);
+
 void RB_DepthHaze(FBO_t* dstFbo, ivec4_t dstBox);
 
 /* film look */
@@ -2229,12 +2344,64 @@ void RB_Dof(FBO_t* fbo, ivec4_t box);
 
 /* water refraction */
 void R_WaterRefractionInit(void);
+
+/* water caustics (tr_caustics.c) */
+extern cvar_t* r_caustics;
+extern cvar_t* r_causticsDebug;
+void R_CausticsInit(void);
+image_t* R_CreateCausticsImage(void);
+void R_CausticsWorld(world_t* w, const byte* fileBase, const dheader_t* header);
+int RB_CausticsSplit(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_CausticsPass(drawSurf_t* drawSurfs, int numOpaque);
+shaderProgram_t* RB_CausticsProgram(void);
+void RB_CausticsBatch(shaderProgram_t* sp, const shaderCommands_t* input, qboolean world);
+const char* R_CausticsStatus(void);
+qboolean R_ImageMeanColor(const image_t* image, vec3_t out);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 
-#define MAX_POLYS 600
-#define MAX_POLYVERTS 3000
+/* edge chips: broken convex brush edges made at map load (tr_edgechip.c) */
+extern cvar_t* r_edgeChip;
+extern cvar_t* r_edgeChipDistance;
+extern cvar_t* r_edgeChipDepth;
+extern cvar_t* r_edgeChipProfile;
+void R_EdgeChipInit(void);
+void RB_EdgeChipProfileBegin(void);
+void RB_EdgeChipProfileEnd(void);
+void RB_EdgeChipReset(void);
+qboolean RB_EdgeChipPending(void);
+int RB_EdgeChipPendingIndexes(void);
+int RB_EdgeChipPendingVerts(void);
+void RB_SurfaceEdgeChip(srfEdgeChip_t* surf);
+void RB_EdgeChipDraw(void);
+void R_EdgeChipWorld(world_t* w, const byte* fileBase, int fileLen, const dheader_t* header);
+qboolean R_EdgeChipNear(const msurface_t* surf);
+void R_EdgeChipDrawn(msurface_t* surf);
+void R_EdgeChipBeginView(void);
+void R_EdgeChipEndView(void);
+extern cvar_t* r_edgeChipDebug;
+qboolean R_EdgeChipSweepView(const refdef_t* fd, refdef_t* out, qboolean* worldOnly);
+void RB_EdgeChipCapture(void);
+
+/* heat haze and smoke over lava (tr_heathaze.c) */
+extern cvar_t* r_heatHaze;
+void R_HeatHazeInit(void);
+void R_HeatHazeShutdown(void);
+void R_AddHeatVolume(const refEntity_t* ent);
+void R_TakeHeatVolumes(trRefdef_t* refdef);
+void R_ClearHeatVolumes(void);
+void RB_LavaSmoke(FBO_t* fbo, ivec4_t box);
+void RB_HeatHaze(FBO_t* fbo, ivec4_t box);
+
+#define MAX_POLYS 8192
+#define MAX_POLYVERTS 32768
+/* lava and slime surfaces (tr_lava.c) */
+void R_LavaInit(void);
+void R_LavaShutdown(void);
+int R_LavaMode(void);
+qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
+
 
 typedef struct {
     drawSurf_t drawSurfs[MAX_DRAWSURFS];

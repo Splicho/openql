@@ -43,6 +43,254 @@ If the reader needs the original failure analysis, sections 9-10 are retained be
 
 ---
 
+## Water caustics, r_caustics (FX-37)
+
+`r_caustics` 0 off (default), 1 always, 2 only while a demo plays. Rippling
+light on what is under water, and thrown back onto the walls just above it.
+Code: `code/renderergl2/tr_caustics.c`, `glsl/caustics_vp.glsl`,
+`glsl/caustics_fp.glsl`.
+
+**Where the water is.** `R_CausticsWorld` (called by `RE_LoadWorldMap`) reads
+the water brushes of the BSP: water contents, not lava or slime, boxes from
+the six axial sides. Each box keeps:
+
+- the height of the real surface over it: a box whose top is the bottom of
+  another water box takes that box's surface, and is not "exposed";
+- a tint: the most colourful stage texture of the visible water shader on its
+  sides, at full brightness, then halfway back to white.
+
+`r_causticsDebug 1` lists the boxes at map load.
+
+**How it is drawn: a lit pass, not a screen-space one.** Between the last
+opaque surface and the first blended one of the main view
+(`RB_RenderSurfsWithCaustics` in `tr_backend.c`), `RB_CausticsPass` picks the
+opaque surfaces whose box reaches one of the 16 nearest water boxes in the
+frustum, and draws them again with the caustic program:
+
+- depth tested `LEQUAL` against what is there, with polygon offset (as the
+  SSR material pass), no depth write, alpha untouched;
+- blended `dst * (caustic + 1 - mean)`: the lines brighten, the gaps darken
+  by as much on average, so the surface keeps its brightness.
+
+Why this and not a screen-space pass over depth plus the water mask:
+
+- **Fairness.** Only pixels already on screen change, so nothing hidden can
+  show. A player under water gets caustics as light on its visible pixels.
+- **Order.** The pass sits under the water surface, decals, smoke and
+  sprites. A screen-space pass would add light over sprites in front of the
+  water.
+- **Depth.** Where the water writes depth, the depth buffer holds the water
+  surface, not the floor.
+- **MSAA.** It resolves like any other surface.
+- **Exact inputs.** World position and normal come from the vertices, and
+  the surface's lightmap is at hand for the shadow test.
+
+The cost is one more draw for each surface near water, and nothing when no
+water box is in view.
+
+**Which surfaces.** Faces and triangle soups now carry their box in
+`srfBspSurface_t.cullBounds`, copied at load; before, only patches filled
+it. Edge-chip surfaces carry one too. Models use their origin plus the frame
+radius. In the band above the water, a flat face counts only if it can catch
+reflected light: not a floor, and turned towards the water or hanging over
+it. Alpha-tested shaders are skipped, because the pass has no alpha test.
+
+**The pattern.**
+
+- `R_CreateCausticsImage` builds `*caustics` at start: a 256² tileable net
+  made from the borders of a Voronoi diagram (6×6 jittered cells on a torus,
+  the lookup warped by whole-period sines). Brightness is
+  `exp(-(F2-F1)·6/0.16)`.
+- The shader samples two layers drifting apart, combined with `min()`. Each
+  layer gets three taps for a colour fringe, which widens with depth.
+- Under water, the net is projected from the water plane along a refracted
+  light that drifts sideways with depth and towards walls, so the net runs
+  down walls stretched rather than in streaks. Models keep only the common
+  drift: their normals turn within a few units, and the drift towards the
+  normal squeezed the net into thin stripes (a player's legs and arms, a
+  skull on the floor of a pool). That covers entities (lit by the light
+  grid) and `misc_model` geometry baked into the world, taken to be the
+  world's vertex lit triangle soups; the pass draws those apart from the
+  rest so that the shader can tell them.
+- Above water, it becomes softer horizontal bands up to `r_causticsAbove`.
+- **Weights.** Strength falls off as `exp(-depth / r_causticsDepth)`,
+  ramps in over the first few units under the surface, and fades out over
+  the second half of `r_causticsDistance` and under fog. Floors get full
+  strength, walls about half, ceilings little.
+- **Shadow proxy.** The luminance of the lightmap gates the effect
+  (`smoothstep(0.04, 0.22)`). Surfaces without a lightmap use the vertex
+  light, and models use the light grid. `r_causticsShadow` sets how strong
+  the gate is.
+
+**Cvars.** `r_causticsIntensity` 1, `r_causticsScale` 160 (tile size in
+units), `r_causticsSpeed` 1, `r_causticsDepth` 384, `r_causticsAbove` 48,
+`r_causticsDistance` 1536, `r_causticsShadow` 1. Debug: `r_causticsDebug` 2
+shows the masks (red under water, green above, blue shadow test, black drawn
+with no caustic), 3 lists the surfaces the boxes reach for one frame;
+`r_causticsProfile N` prints the GPU time of the pass.
+
+## Ambient particles and the `particle` command (FX-01)
+
+Ambient particles (`cg_ambientParticles`, code/cgame/cg_ambient.c) are defined
+by .fx scripts, not by a separate format:
+
+- Scripts: every `scripts/particles/*.fx` in alphabetical order, then
+  `scripts/particles/maps/<map>.fx`; a later block with the same name
+  replaces an earlier one. Shipped: `content/pak01/scripts/particles/ambient.fx`
+  (its header documents every setting).
+- Hooks: `ambient/dust`, `ambient/lava`, `ambient/flame`,
+  `ambient/surface/<shader>` (per-shader override; empty block = off).
+  A hook runs once per particle birth with `origin` (birth spot) and `dir`
+  (surface normal, up for dust).
+- New command `particle [{ settings }]`: hands the current ScriptVars (origin,
+  velocity, color, alpha, size, shader) plus the block settings (life,
+  endColor, endAlpha, endSize, glow/endGlow, fades, gravity, drag,
+  turbulence, drift, flicker, twinkle, stretch, minPixels, rate...) to a native
+  pool. Motion and fading per frame are native, so only births cost script time.
+  It also works in any other .fx script (impacts, teleports).
+- Scripts are kept in their own buffer (not EffectScripts), so `fxload` does not
+  drop them; `CG_FX_SetExtraScriptRange` lets them use the token cache.
+- After a hook has 16 recent results only one birth in 8 runs its script; the
+  others copy a recent result to their own spot.
+- Commands: `particlesReload` (re-read scripts and rescan the BSP),
+  `particlesList`. `cg_ambientParticleDebug 2` prints cost and script runs.
+- Shaders: `ioqlAmbientMote` (additive) and `ioqlAmbientParticle`
+  (premultiplied: colour = light added, alpha = coverage), so one particle can
+  go from glowing ember (glow 1) to dark ash (glow 0).
+
+### Zones (FX-02)
+
+`content/pak01/scripts/particles/zones.fx` (its header lists every hook) gives
+the default looks of zones found in the map at load:
+
+- From the BSP surfaces: water tops (`ambient/water/steam`, `.../drip` born on
+  the roof above the water, `.../insect`) and slime (`ambient/slime`).
+- From the entity lump (trigger brush bounds from the models lump):
+  `trigger_push` → `ambient/jumppad` (dir = push direction, parentVelocity =
+  launch velocity as AimAtTarget computes it, end = landing spot);
+  `trigger_teleport` → `ambient/teleporter` and `ambient/teleporter/exit`;
+  `trigger_hurt` (not over lava/slime) → `ambient/hurt` (flies).
+- Volumes around the camera: `ambient/underwater/bubble|speck` in water,
+  `ambient/outdoor/dust|leaf|smoke` where the sky is straight above (one
+  upward trace per 64-unit cell, cached; off with a space sky).
+- parentOrigin is the zone centre. Rates: per 64x64 of surface, per trigger
+  (pads, teleporters), per 64x64 of footprint up to 256x256 (hurt), per
+  64x64x64 cell (volumes).
+- New `particle` settings: `swirl` (rad/s around the zone's vertical axis),
+  `spin` (rad/s on screen), `lit` (0..1 tint by the light grid at birth),
+  `collide 2` (dies out of water).
+- One cvar per family, default 1: `cg_ambientWater`, `cg_ambientUnderwater`,
+  `cg_ambientJumppads`, `cg_ambientTeleporters`, `cg_ambientHurt`,
+  `cg_ambientOutdoor` (lava/flames stay under `cg_ambientEmbers`).
+- Sprites `ioqlZoneFly|Leaf|Bubble|Spark|Drop|Wisp` (scripts/ioql_zones.shader)
+  are drawn by `code/tools/gen_zone_sprites.py`.
+
+### Fish, hell skies, fog pits, splashes (FX-06)
+
+- `ambient/underwater/fish` (`cg_ambientFish`, default 1 under
+  cg_ambientParticles): the script runs once per school and is captured
+  (not pooled); fish have their own native state in cg_ambient.c
+  (`ambFish_t`, `ambSchool_t`, at most 96 fish / 16 schools, a third of
+  that per density 1). Each school heads for a goal in the water that it
+  can reach in a line; fish steer to it with cohesion, alignment and
+  separation, flee from the camera and players within `flee` units (the
+  school then picks a goal away from the threat and keeps it 2.5 s), and
+  slide along walls when the way out leaves the water. A probe ahead turns
+  them before the water ends; a fish that ends up out of it goes back to
+  its last spot in the water and dies after 1.5 s out. `rate` is schools
+  per 64x64x64 of water around the camera; a reset fills the water with as
+  many as a life of births would leave. The sprite (`ioqlZoneFish`) has
+  four frames of the swim cycle stacked; the draw faces the head along the
+  motion on screen, keeps it level and keeps the side it faced when it
+  swims at the camera. New particle settings `school` and `flee`.
+  `particlesList fish` prints each school (distance from the camera, speed,
+  panic) and an underwater setviewpos to watch it.
+- Hell or fire skies (sky shader name has hell, fire, inferno, lava, magma,
+  volcan or brimstone: ra3map1's fira3/firesky*, ts_ca1's tim_hell,
+  leftbehind's hellsky2bright): `ambient/outdoor/hell/ember|ash|smoke`
+  replace `ambient/outdoor/dust|leaf|smoke` when those blocks exist.
+- trigger_hurt whose top (−16..+64) overlaps a fog volume's bounds (fog
+  brushes' axial planes, LUMP_FOGS/BRUSHES/BRUSHSIDES/PLANES) run
+  `ambient/hurt/fog` (embers) instead of the flies. The load line prints
+  "N hurt zones (M in fog)".
+- Splashes: a particle of hook X that dies by collision crossing a liquid
+  surface runs `X/splash` just above it (the surface is bisected between
+  where it was four frames ago and where it is; at most 8 a frame).
+  Shipped: `ambient/water/drip/splash` (ripple and droplets),
+  `ambient/underwater/bubble/splash` (ring). New particle setting `flat 1`
+  lays the quad on the water (`ioqlZoneRipple`).
+
+### Zone tweaks (FX-11)
+
+- Hurt zones: a small trigger_hurt (up to 128x128) with a flame inside is a
+  burning torch, not a pit (ra3map1's six hurt zones are its torches): it is
+  left out. The load line counts them ("N on torches left out").
+- Flies (`ambient/hurt`) use `ioqlZoneFlyGlint` (dark body, wings with bright
+  front edges and a glint) with `twinkle`, so they flash as they turn, and
+  three times the rate. A hurt zone whose top is dark (light grid mean under
+  64, `AMB_DARK_LIGHT`) runs `ambient/hurt/dark` instead (glinting flies that
+  depend less on the light). Real pits with flies: eviscerated's grinders;
+  most other pits are fog pits.
+- Fog pits: particles of a fogged hurt zone are born up to the top of the fog
+  (at most 384 above the trigger) and three in four within 200 units of the
+  camera (and 120 of its height when it is in that range), since fog hides
+  everything farther; `ambient/hurt/fog` embers are bigger and brighter.
+- Fish: missiles (ET_MISSILE) in the water scare them from twice `flee`;
+  missile hits and misses (EV_MISSILE_*) and bullet hits (EV_BULLET_HIT_WALL)
+  in the water or right on it (24 units) make every fish within 320 units
+  (rocket, grenade; 400 BFG, 120 plasma, 80 bullets and the lightning gun,
+  whose hits come as missile events with weapon 0) dash away and their
+  school make off; each event is taken once (per entity, by event and spot).
+  Rockets, grenades and the BFG also run `ambient/underwater/blast` there (a
+  burst of bubbles, which ring at the surface through its /splash). `cg_ambientParticleDebug 3`
+  prints each such event.
+- Fish probe the water (ahead, above, where they are) every other frame:
+  about half the point-contents calls. The debug line prints water probes a
+  frame, splashes and blasts.
+- `particlesList fish` viewpoints are in mid water, up off the floor (at
+  least 48 over it and 20 under the surface, a little above the school) and
+  print the pitch to look at the school with; `particlesList zones` labels
+  hurt zones "hurt fog" or "hurt L<light>", and lists water again (a
+  `VectorCopy(..., seen[n++])` macro bug skipped it).
+- Splashes: `ambient/water/ripple` (an unseen drop born just over the water
+  that falls in; its /splash is a ring), drips twice as often.
+- Slime by colour: slime whose shader name has blue, red, yellow, purple or
+  orange runs `ambient/slime/<colour>` when that block exists
+  (troubledwaters' blue and red channels, `surfaceparm slime`, look like
+  glowing water); shipped: blue and red.
+
+## Event effects (FX-03)
+
+code/cgame/cg_eventfx.c runs .fx hooks on game events, each behind its own
+cvar (0 off by default, 1 on, 2 demos only):
+
+- `cg_eventFxTeleport`: `event/teleport/in`, `event/teleport/out`,
+  `event/respawn` (EV_PLAYER_TELEPORT_IN with no TELEPORT_OUT from the same
+  client in the last 250 ms is a respawn). Only when cg_fxfile has no
+  `player/teleportIn|Out`; the stock flash and sound still play.
+- `cg_eventFxImpacts`: `event/impact/<metal|stone>[/<weapon>]` from
+  CG_MissileHitWall (missiles, bullets, pellets; not flesh, LG or grapple).
+  Metal comes from EV_MISSILE_MISS_METAL or a short trace for SURF_METALSTEPS.
+  At most 8 per frame (a shotgun blast is 20 pellets).
+- `cg_eventFxRail`: `event/rail/impact`, colour1 = rail colour.
+- `cg_eventFxLightning`: `event/lightning/hit` when CG_LightningBolt's trace
+  ends on a client, every 45 ms per target; not on your own body in 1st person.
+- `cg_eventFxJumpPad`: `event/jumppad`, after the stock puff.
+- `cg_eventFxDistance` (3000) culls far events, `cg_eventFxDebug 1` prints
+  each hook run with cg.time and distance.
+- Scripts: every `scripts/events/*.fx` (shipped `events.fx` documents the
+  inputs), own buffer outside EffectScripts, no token cache (events are rare).
+  `eventFxReload`, `eventFxList`, `eventFxTest <hook> [dist] [strength]`.
+- Sprites: `ioqlChip` (premultiplied stone chip) and `ioqlArc` (beam glow),
+  generated by code/tools/gen_eventfx_textures.py.
+- Gore (cg_gore): CG_BloodSplatEffectDir sprays along the shot (missile hits
+  use -normal, bullets shooter->hit); EV_PAIN after a rail line passing within
+  40 units or a lightning hit in the last 200 ms adds CG_GoreSplash.
+- Predicted local rails now also get CG_ShockwaveImpact (cg_predict.c).
+- `cg_explosionShake` (0): rockets, grenades and BFG within 384 units shake
+  the view up to that many degrees (cg_shockwave.c, applied in
+  CG_CalcViewValues). Independent of r_shockwave.
+
 ## Current repair status (2026-11-21)
 
 This section supersedes the historical notes below, including the old DLL-size
@@ -777,3 +1025,33 @@ The port currently has:
 - asset aliases for the user's `madir.fx`
 
 It does **not** yet have a faithful Wolfcam local-entity/emitter lifecycle. That is where the remaining visual differences and missing blood/physics behavior come from. Porting `CG_Add_FX_Emitted()` exactly is the correct next move; further renderer or hook tweaks will not compensate for it.
+
+## FX-58: edge chips over the sky, and the audit that catches it
+
+Bug (live, CA, `r_edgeChip 1`): large streaked or smeared patches where the sky should be. Cause: the FX-43 inner
+hulls (`r_edgeChipSafety 1`) were built in every solid brush near a chipped stretch, sky brushes included. The sky is
+drawn at infinity, so nothing at a sky side hides what is inside the brush: the hull, 0.25 units in, covered the
+sky, drawn with a neighbouring wall's surface whose texture was projected straight onto hull sides across its
+plane (one texel row smeared along them: the streaks).
+
+Fix (`tr_edgechip.c`, `EC_BrushLook`/`EC_HullOk`): a brush gets a hull only when its sides hide it (no sky side,
+nothing seen through: blended, alpha tested, portal, translucent; a brush of nodraw sides only when none of its
+sides is open to the map). A stretch on a brush that cannot hold a hull, or on one of its planes, stays plain.
+The other safety nets had the same fault (found by the audit below): a V under the edge of a brush thinner than
+the V stood in the open, a sunk face could sit in a brush with a sky side. Every net and hull triangle is now kept
+only when its corners and centre are each inside a brush that can hide it (`EC_NetTriHidden`, 0.1 unit slack).
+Hull sides and Vs are textured after turning them onto their surface's plane, from one triangle of the surface
+(`EC_HullSample`), so their mapping is an undistorted copy of the face's, never degenerate.
+
+**Audit** (`r_edgeChipDebug 16`, latched, load time): every triangle the chips added or rebuilt (cut faces,
+chamfers, sunk faces, Vs, hulls) is checked for
+- `uv` (chamfers, Vs, hulls): texture scale stretched or squeezed more than 3x against its surface's own over
+  more than 16 units (a chamfer's few projected units do not count);
+- `outside` (all but cut faces): its centre in no solid brush (0.1 unit tolerance), i.e. past the brush it came from;
+- `unhidden` (all but cut faces): its centre only in brushes that cannot hide it (sky, see-through, exposed nodraw).
+
+Cut faces are pieces of the map's own faces in place, sunk faces copies of them with their texture: what they
+could flag is the map's own (faces of nonsolid brushes, unevenly mapped surfaces), so they are left out of `uv`,
+and cut faces out of `outside`. It prints `edgechip audit: <map>: N triangles checked; uv U, outside O, unhidden H | ...` (per kind), plus the
+first 24 offenders with their position and shader. `r_edgeChipDebug 48` (16 + 32) builds the hulls and safety
+nets as before FX-58, so the audit can be checked to still find them.
