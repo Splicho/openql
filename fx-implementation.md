@@ -43,6 +43,84 @@ If the reader needs the original failure analysis, sections 9-10 are retained be
 
 ---
 
+## Light beams of the maps, r_softBeams, r_beamLights, cg_lampInsects (FX-57)
+
+The additive cones, shafts, god ray planes, lamp flares and glow cards the maps fake light with, found when a map
+loads (`R_BeamsDetect`, one rule per family). Code: `code/renderergl2/tr_beams.c`, `BeamFade` and `BeamDepthFade` in
+`glsl/generic_fp.glsl`, `code/cgame/cg_lampinsects.c`. All three cvars are 0 off (default), 1 always, 2 demos only;
+at 0 the frame is the one without them. `beamList` (`short`, `active`, `at x y z`) lists what was found.
+
+- **Soft beams.** A cone is a hollow shell: what the eye sees through its middle is its near and its far side. The
+  far side is often a few units off the wall the lamp hangs on, so a depth fade over 24 units took up to half of the
+  cone. Now a beam fades (1) towards its silhouette; (2) along its axis into its far end, over `r_softBeamsDepth`
+  (24) units and at most a quarter of its length, where the end is the far end of the mesh or the point before it
+  where the axis enters a structural solid (`beam_t.end`, found at load): this is the floor contact, alike for both
+  sides and whatever is behind; (3) by depth only over a quarter of its radius at the fragment (3 to 9 units for a
+  dredwerkz cone) where something else cuts into it, and not at the lamp.
+- `r_softBeamsFalloff` (extra thinning along the length) is 0 by default: the beam images fall off by themselves,
+  and it dims the middle.
+- **Beam lights** are no dlights: `refdef.dlights` never holds them, so they take no place in `r_dlightShadows`,
+  `r_dlightVolumetric` or `cg_lightFxMax`. They are folded into the light grid light of a model
+  (`R_BeamLightsEntity`) and handed to the smoke, where they only take the places the dynamic lights leave free.
+- What a model gets is subtle on purpose: the light grid under a lamp already holds the lamp (cone 27 of dredwerkz:
+  ambient over 255, directed 252 from straight above). The beam adds up to 128 grid units to the directed light,
+  under a ceiling of 400; its strength falls to a half at the far end of the cone, not to nothing before the floor.
+- **Insects** have a shader of their own (`ioqlLampInsect`, with `polygonOffset`) so they are no soft sprites.
+- Cost on Corvus (Apple M5 Pro), dredwerkz tour demo, 1440p, mean frame of 3 runs: live 1.94 ms off, +0.06 soft beams,
+  +0.01 beam lights, +0.07 insects; cine-like preset 19.89 ms, all three +0.13 ms.
+- Left out: sheets get no light and no rule for strips nobody can see (jumpwerkz: the 212 "sheets" are neon wall trim,
+  nearly all of it in open, visible leaves).
+
+
+## Lens flares and lens dirt (FX-40)
+
+`r_lensFlare` 0/1/2 (2 = demos only), `r_lensFlareStrength`, `r_lensDirt` (strength, 0 = off), plus
+`r_lensFlareThreshold`, `r_lensFlareSun`, `r_lensFlareDebug` (cheat) and `r_lensFlareProfile` (GPU ms).
+`code/renderergl2/tr_lensflare.c`, `glsl/lensflare_{vp,fp}.glsl` (one fragment file, one `PASS_*` define per
+pass), one call in `RB_PostProcess` right after `RB_Taa`. All off by default; off, nothing is allocated and
+`RB_LensFlare` returns on its first line. Setting either cvar makes the scene render target at the next
+renderer start (`R_LensFlareWanted` in `R_ScenePassWanted`), so it takes a vid_restart.
+
+**Why not QL's bloom.** `RB_Bloom` (tr_qlpost.c) runs after the whole post process (tone map, DOF, film) on the
+graded 8-bit image (`r_enableBloom 1` by default, active under the cine preset; no scene FBO at all in a clean
+config). Its bright pass cannot feed a pre-tonemap composite, so the lens keeps its own chain, built the same
+way: bright pass at 1/4 (scene x the exposure the tone map is about to apply, soft threshold), halved to 1/64, a 32x18
+"energy" image (every 1/64 texel under a wide Cauchy kernel; alpha = mean brightness of the screen), the ghosts
+at 1/4 (five ghosts scaled through the centre, coating tints, slight per-channel scale; all from the 1/16 image
+through a four-tap rotated-grid defocus kernel, 0.9 texel for the small ones and 1.6 for the two large ones, so
+they are soft blobs and not copies of a lit wall's relief, which the small ones were when read from 1/8 on Titan
+with HD textures (1/32 made small lights blocky); a halo ring from 1/32; a soft glare from 1/8), then one full-res additive composite into the
+scene FBO divided by the exposure. A screen bright all over dims ghosts (1/(1+20 mean)) and dirt
+(1/(1+3 mean)) so a blast filling the view does not copy itself in coloured slabs. The lens goes in after TAA
+has stored its history, so it never enters it.
+
+**Exposure and threshold (Titan, FX-40 outcome).** The bright pass thresholds what will be on screen, so it needs
+the exposure the tone map applies; the composite divides it back out. With `r_toneMap` that exposure is not
+known on the CPU: `tonemap_fp.glsl` multiplies `2^(r_cameraExposure - autoExposure)` by the average level it
+reads from `tr.calcLevelsImage` (`r_autoExposure`, adapting over ~1 s) or `tr.fixedLevelsImage` (a fixed -1,
+which halves it). The lens reads the same image (unit 8, shared with the halo, which those passes do not read)
+and works it out the same way (`toneExposure` in lensflare_fp.glsl), divided by the white level, so 1 is white
+in every preset. The delivered code assumed `2^(r_cameraExposure - 1)` = 1 under the cine preset (real: ~0.78
+on cliffside, 0.06 to 1 by the auto exposure range) and 2 with fixed levels (real: 1). Automatic threshold:
+0.9 in LDR; 1.5 with r_hdr alone (r_cameraExposure 1 is a stop over: cliffside's sky ~1.2, blasts 1.5-2); 0.7
+with r_hdr + r_toneMap, where the filmic curve reaches white at 1: under the cine preset cliffside's sky sits
+at ~0.45 (0.6 at the darkest auto exposure), floor lit by a blast 0.5-0.6, blast cores 0.6-0.8+. With the
+delivered 1.5 the cine preset got no flares from rocket blasts at all, only from the map's sun.
+
+**The sun.** Quake 3 skies do not draw the sun: q3map_sun is a direction (cliffside's sky box peaks at 0.69, its
+`q3adm02_skyflare` sprites at ~0.2). The bright pass adds the map's sun (`tr.sunLight`, `refdef.sunDir`) as a
+disc 6x white where the sky shows (depth 1.0, so walls and players hide it pixel by pixel); the composite draws
+its core and glow and lets it light the dirt around it. Only when a sky was drawn this view
+(`backEnd.skyRenderedThisView`), so nothing with `r_fastsky 1` (the clean config's default).
+
+**The dirt** is generated at first use from a fixed seed (768x432 RGBA8, value-noise film, 14 smudges and wipe
+marks, ~830 dust specks of many sizes, the big ones out of focus with a rim); no image file. It is lit by
+`1 - exp(-gain * energy)` plus the sun term, so it shows only while something bright is in view, in that light's
+colour.
+
+Everything is private (own programs, VAO, RGBA16F targets outside `tr.fbos`, texture units 7-12), like
+tr_sunshafts.c. Needs GL 3.2 and FBOs, no compute. Perf and evidence: FX-40 delivery (perf.md,
+EVIDENCE-HINTS.md).
 ## Current repair status (2026-11-21)
 
 This section supersedes the historical notes below, including the old DLL-size

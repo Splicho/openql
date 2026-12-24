@@ -990,6 +990,10 @@ static const cvarHelp_t cvarHelp[] = {
     {"r_deluxeMapping", "deluxe maps"},
     {"r_parallaxMapping", "parallax mapping"},
     {"r_cubeMapping", "cube map reflections"},
+    {"cg_lampInsects", "insects flying around lamps\n"
+                       HV("0") "Off\n"
+                       HV("1") "On\n"
+                       HV("2") "Only in demos"},
     {"r_sunShadows", "shadows from the sun"},
     {"r_shadowMapSize", "size of the shadow maps"},
     {"r_speeds", "prints renderer counts each frame"},
