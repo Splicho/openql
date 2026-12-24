@@ -35,6 +35,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define RF_DEPTHHACK 0x0008
 
 #define RF_CROSSHAIR 0x0010
+// The viewer cannot see this model (cgame's line-of-sight test, FX-54): it is
+// still drawn, but casts no shadow of any kind (player shadows, sun and light
+// shadow maps, stencil shadows, contact occlusion), so a hidden player cannot
+// show through walls and floors.
+#define RF_OCCLUDED 0x0020
 
 #define RF_NOSHADOW 0x0040
 
@@ -45,6 +50,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define RDF_NOWORLDMODEL 0x0001
 #define RDF_HYPERSPACE 0x0004
+// A world scene that only runs what simulates over time (the missile smoke
+// volume) and draws nothing: the smoke prewarm of a demo seek.  A frame whose
+// only scene is one of these, with no 2D drawn either, is not presented.
+// Renderers that do not know it draw the scene as usual.
+#define RDF_SIMULATE 0x0040
 
 typedef struct {
     vec3_t xyz;
@@ -73,8 +83,67 @@ typedef enum {
     RT_BEAM_Q3MME,
     RT_RAIL_RINGS_Q3MME,
 
+    // shock wave is at origin.  radius is the ring radius now, width its
+    // thickness, both in world units; shaderTexCoord[0] is the strength,
+    // 0 to 1, already faded; frame is 0 for a ring, 1 for a heat shimmer.
+    // Frames 3 and 4 run along a rail shot, origin to oldorigin (cg_railStyle
+    // 3 and 6): 3 is a cone of shocked air whose tip sweeps along the line
+    // (radius the widest the cone gets now, width its shell, shaderTexCoord[1]
+    // where the tip is, 0 to 1 and past), 4 a thin tear in the view (radius
+    // its half width, width how far the world beside it is pushed aside,
+    // shaderTexCoord[1] how much of its length is still open, shaderRGBA the
+    // colour of its edges).
+    // Renderers without that pass ignore it.
+    RT_SHOCKWAVE,
+
+    // An energy beam segment for the beam pass of renderergl2 (only sent
+    // when r_beamFxCaps is set; other renderers never see it).  Drawn
+    // additively, in HDR, with depth test, by a shader that works out the
+    // eye ray's distance to the segment per pixel.  origin to oldorigin:
+    // the segment (the same point: a glowing dot), radius: its radius in
+    // world units, frame: the look, BEAMFX_*, axis[0]: colour (may go
+    // over 1), axis[1]: look parameters, axis[2]: x intensity, y distance
+    // along the beam where the segment starts (noise continuity), z flags
+    // BEAMFXF_*, shaderTime: game time in seconds, skinNum: seed.
+    RT_BEAMFX,
+    // A plasma bolt for the screen space plasma pass of renderergl2 (FX-47;
+    // only sent when r_plasmaCaps is 1, other renderers never see it).
+    // origin: centre, radius: size, oldorigin: direction of flight scaled by
+    // how much the bolt stretches (0..1), axis[0]: the surface normal at an
+    // impact, frame: style (0 goo, 1 star, 2 jelly, 3 mercury, 4 void),
+    // oldframe: 1 for an impact (shaderTime is then the time since it),
+    // shaderTime: age in seconds (game time), skinNum: seed (0..1023),
+    // shaderRGBA: tint, shaderTexCoord[0]: lens strength (0..2, faded),
+    // shaderTexCoord[1]: wobble (0..1.5).
+    RT_PLASMA,
+
+    // Missile smoke event for cg_smoke 1 and 2, consumed by renderergl2 (only
+    // sent when r_smokeCaps says the renderer takes it).  origin: puff
+    // position, oldorigin: missile velocity, radius: trail radius, frame:
+    // game time of the puff in ms, oldframe: lifetime in ms, skinNum: trail
+    // id (entity number), hModel: 1 rocket, 2 grenade.
+    // With cg_smoke 2 it also tells the volume what moves through it
+    // (frame: game time, skinNum: id): hModel 3 a player (origin,
+    // oldorigin: velocity, axis[0]/axis[1]: box), 4 a missile (origin,
+    // oldorigin: velocity, radius, oldframe: weapon), 5 an explosion
+    // (origin, radius, oldframe: weapon), 6 a rail shot (origin to
+    // oldorigin, radius).
+    RT_SMOKE,
+
     RT_MAX_REF_ENTITY_TYPE
 } refEntityType_t;
+
+// RT_BEAMFX looks (frame)
+#define BEAMFX_LINE 0    // a soft line, no end caps (arcs, sparks, rings): axis[1] x 1 keeps white out of its middle
+#define BEAMFX_CORE 1    // a white hot core with a coloured halo, capped: axis[1] x 1 tints the core
+#define BEAMFX_PLASMA 2  // a ray marched liquid plasma tube: axis[1] x flow speed, y wobble
+#define BEAMFX_ION 3     // a hard core with packets: axis[1] x speed, y spacing, z packet length
+#define BEAMFX_SCATTER 4 // light scattered by the air around the beam, a wide soft 1/distance glow
+
+// RT_BEAMFX flags (axis[2][2])
+#define BEAMFXF_OWN 1    // the viewer's own beam: dimmed around the crosshair
+#define BEAMFXF_TAPER 2  // fades towards both ends
+#define BEAMFXF_CHEAP 4  // fewer ray march steps
 
 typedef struct {
     refEntityType_t reType;

@@ -90,6 +90,74 @@ Cvars for simple rendering features:
                                      0 - No. (default)
                                      1 - Yes.
 
+*  `r_softSprites`                  - Soft particles: explosions, impact
+                                   flashes, particles and other blended
+                                   camera facing sprites fade where they
+                                   meet walls and floors instead of being
+                                   cut along a straight line. Marks and
+                                   other decals are left alone. Needs the
+                                   scene framebuffer (r_hdr 1 or post
+                                   processing); switching it on when it was
+                                   off at start needs a vid_restart.
+                                     0 - Off.
+                                     1 - On. (default)
+                                     2 - Debug: soft sprites drawn opaque,
+                                         green where they keep their
+                                         alpha, red where they fade.
+*  `r_softSpritesScale`             - Depth over which a sprite fades, as a
+                                   fraction of its size, 0.05 to 2. (0.5)
+*  `r_softSpritesStats`             - Print the GPU time of the depth copy
+                                   and of the blended surfaces every N
+                                   frames (also with r_softSprites 0, to
+                                   compare), and "hard sprites": stages of
+                                   eligible sprites drawn without the fade
+                                   (0 unless something is wrong).
+
+*  `r_dlightVolumetric`             - Light of the dynamic lights (rockets,
+                                   plasma, BFG, explosions, cg_lightFx)
+                                   scattered by the air: a halo around
+                                   each one, cut by the walls and floors
+                                   in front of it, added before the tone
+                                   map, at half resolution.  A light
+                                   whose centre is hidden from the view
+                                   fades out instead of glowing through
+                                   the wall.  With r_dlightShadows, a
+                                   light that has a shadow cube glows
+                                   with real shafts instead: the air its
+                                   cube sees as shadowed stays dark (a
+                                   pillar, a player, a doorway's edges),
+                                   and it needs no such test.  The air is thicker with
+                                   r_depthHaze and inside map fog.  Needs
+                                   the scene framebuffer: if r_hdr is 0
+                                   and no other effect made one when the
+                                   renderer started, it takes a
+                                   vid_restart.
+                                     0 - Off: nothing allocated. (default)
+                                     1 - Always.
+                                     2 - Only while a demo is playing.
+*  `r_dlightVolumetricStrength`     - Density of the air, 0 to 4.  Lights
+                                   bigger than a rocket's (radius 200:
+                                   explosions, BFG impacts) grow only with
+                                   the square root of their radius past
+                                   it, so 0.5 keeps a halo on rockets and
+                                   plasma in the 8-bit scene while
+                                   explosions do not white out under
+                                   r_hdr and auto exposure. (0.5)
+*  `r_dlightVolumetricMax`          - How many lights glow at once, the
+                                   strongest in view first, 1 to 8.  Each
+                                   one costs about the same. (4)
+*  `r_dlightVolumetricDebug`        - 1: the glow alone.  2: every light
+                                   through the shadow map march with no
+                                   shadows and no occlusion test (it
+                                   must match 0 where the light is in
+                                   view).
+                                   3: list the lights of the next frame.
+*  `r_dlightVolumetricProfile`      - Print the GPU time of the glow every
+                                   N frames.
+*  `r_dlightVolumetricTest`         - N synthetic lights in front of the
+                                   camera glow instead of the scene's
+                                   (to measure the cost), 0 off.
+
 Cvars for HDR and tonemapping:
 
  * `r_hdr`                          - Do scene rendering in a framebuffer with
@@ -318,6 +386,21 @@ Cvars for the sunlight and cascaded shadow maps:
                                      4096 - 4096x4096, indistinguishable from
                                             2048.
 
+Shot trails (cgame, with cg_smoke 1 or 2):
+
+*  `cg_shotSmoke`                   - A very thin line of smoke along every
+                                   shotgun pellet (the game's own pellet
+                                   pattern, from the barrels to the impact)
+                                   and machinegun, heavy machinegun or
+                                   chaingun bullet. Densest at the gun, it
+                                   drifts, rises and breaks up over about
+                                   3 s. Your own shots are gone within about
+                                   5 degrees of the crosshair. A busy fight
+                                   keeps the newest 1500 segments at full
+                                   strength; older trails fade out first.
+                                     0 - Off. (default)
+                                     1 - On; up to 2 for denser trails.
+
 Cvars that you probably don't care about or shouldn't mess with:
 
 *  `r_depthPrepass`                 - Do a depth-only pass before rendering.
@@ -341,6 +424,16 @@ Cvars that you probably don't care about or shouldn't mess with:
 
 *  `r_shadowCascadeZBias`           - Z-bias for shadow cascade frustums.
                                      -256 - Default.
+
+*  `r_dlightModelMax`               - Most dynamic light a model (player, gun,
+                                     item) takes, in times a fully lit
+                                     texture.  Up to 1 the light is as it
+                                     was; above, it rolls off smoothly
+                                     towards this value, keeping its colour,
+                                     so a gun next to its own muzzle flash
+                                     glows instead of burning to white.
+                                     2.5 - Default.
+                                     0 - No ceiling (before FX-55).
 
 Cvars that have broken bits:
 

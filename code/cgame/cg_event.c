@@ -883,6 +883,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.jumpPad, cent, cent->lerpOrigin, NULL, NULL)) {
                 break;
             }
+            CG_EventFxJumpPad(cent);
             {
                 vec3_t up = {0, 0, 1};
 
@@ -1141,6 +1142,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.playerTeleportIn, cent, position, NULL, NULL)) {
                 break;
             }
+            CG_EventFxTeleport(es->clientNum, position, qfalse);
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.teleInSound);
             CG_SpawnEffect(position);
             break;
@@ -1150,6 +1152,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.playerTeleportOut, cent, position, NULL, NULL)) {
                 break;
             }
+            CG_EventFxTeleport(es->clientNum, position, qtrue);
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.teleOutSound);
             CG_SpawnEffect(position);
             break;
@@ -1171,6 +1174,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             } else {
                 trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.hgrenb2aSound);
             }
+            CG_WeaponFxGrenadeBounce(es);
             break;
 
         case EV_PROXIMITY_MINE_STICK:
@@ -1227,18 +1231,21 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_HIT");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitPlayer(es->weapon, position, dir, es->otherEntityNum);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             break;
 
         case EV_MISSILE_MISS:
             DEBUGNAME("EV_MISSILE_MISS");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             break;
 
         case EV_MISSILE_MISS_METAL:
             DEBUGNAME("EV_MISSILE_MISS_METAL");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             break;
 
         case EV_RAILTRAIL:
@@ -1257,6 +1264,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (es->eventParm != 255) {
                 ByteToDir(es->eventParm, dir);
                 CG_MissileHitWall(es->weapon, es->clientNum, es->pos.trBase, dir, IMPACTSOUND_DEFAULT);
+                CG_ShockwaveImpact(WP_RAILGUN, es->pos.trBase, dir);
             }
             break;
 
@@ -1732,6 +1740,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_MISS_DMGTHROUGH");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall_DmgThrough(position, dir, es->weapon);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             break;
         case EV_THAW_PLAYER:
             DEBUGNAME("EV_THAW_PLAYER");
@@ -1886,7 +1895,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 }
 
 qboolean CG_EventIsStale(void) {
-    return cg.seeking && cg.time - cg.snap->serverTime > 100;
+    return cg.seekStep || (cg.seeking && cg.time - cg.snap->serverTime > 100);
 }
 
 void CG_CheckEvents(centity_t* cent) {

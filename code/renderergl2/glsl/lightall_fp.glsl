@@ -253,7 +253,13 @@ void main()
 #if defined(USE_PARALLAXMAP)
 	vec3 offsetDir = E * tangentToWorld;
 
+  #if defined(r_parallaxGrazing)
+	// 1/z grows without bound as the view grazes the surface: cap it, and fade the
+	// relief out there, where the ray march only smears the texture
+	offsetDir.xy *= -u_NormalScale.a / max(offsetDir.z, r_parallaxGrazing) * smoothstep(0.05, r_parallaxGrazing + 0.05, offsetDir.z);
+  #else
 	offsetDir.xy *= -u_NormalScale.a / offsetDir.z;
+  #endif
 
 	texCoords += offsetDir.xy * RayIntersectDisplaceMap(texCoords, offsetDir.xy, u_NormalMap);
 #endif
@@ -287,6 +293,11 @@ void main()
 
   #if defined(USE_LIGHT_VECTOR)
 	attenuation  = CalcLightAttenuation(float(var_LightDir.w > 0.0), var_LightDir.w / sqrLightDist);
+    #if defined(USE_DSHADOW)
+	// r_dlightShadows: the dynamic light's shadow (only its pass sets one)
+	if (attenuation > 0.0)
+		attenuation *= DlightShadow(-var_LightDir.xyz, surfNormal, dot(surfNormal, L));
+    #endif
   #else
 	attenuation  = 1.0;
   #endif

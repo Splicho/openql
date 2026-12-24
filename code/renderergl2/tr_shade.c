@@ -89,6 +89,13 @@ static void DrawNormals(shaderCommands_t* input) {
 void RB_BeginSurface(shader_t* shader, int fogNum, int cubemapIndex) {
     shader_t* state = (shader->remappedShader) ? shader->remappedShader : shader;
 
+    // a batch that restarts with its own shader (RB_CheckVao after a model
+    // in its own vertex buffer, RB_CheckOverflow...) stays soft: the soft
+    // sprite behind a passing player model was drawn hard.  A new batch of
+    // the draw surface list sets it again.
+    if (state != tess.shader)
+        tess.softSize = 0.0f;
+
     tess.numIndexes = 0;
     tess.firstIndex = 0;
     tess.numVertexes = 0;
@@ -353,6 +360,8 @@ static void ProjectDlightTexture(void) {
 
         GL_BindToTMU(tr.dlightImage, TB_COLORMAP);
 
+        RB_DlightShadowUniforms(sp, dl);
+
         if (dl->additive) {
             GL_State(GLS_ATEST_GT_0 | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
         } else {
@@ -579,6 +588,7 @@ static void ComputeFogColorMask(shaderStage_t* pStage, vec4_t fogColorMask) {
 static void ForwardDlight(void) {
     int l;
     float radius;
+    shaderProgram_t* shadowed = NULL;  // the program last given a light's shadow
 
     int deformGen;
     vec5_t deformParams;
@@ -622,6 +632,10 @@ static void ForwardDlight(void) {
         backEnd.pc.c_lightallDraws++;
 
         GLSL_BindProgram(sp);
+
+        // r_dlightShadows: its shadow, if it has one
+        RB_DlightShadowUniforms(sp, dl);
+        shadowed = sp;
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
@@ -723,6 +737,10 @@ static void ForwardDlight(void) {
         backEnd.pc.c_totalIndexes += tess.numIndexes;
         backEnd.pc.c_dlightIndexes += tess.numIndexes;
         backEnd.pc.c_dlightVertexes += tess.numVertexes;
+    }
+    // the same program lights models with the light grid: no shadow lookup there
+    if (shadowed) {
+        RB_DlightShadowUniforms(shadowed, NULL);
     }
 }
 
@@ -962,6 +980,8 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
         }
 
         GLSL_BindProgram(sp);
+
+        RB_SetSoftParams(sp, pStage);
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
