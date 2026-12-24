@@ -58,7 +58,8 @@ typedef unsigned int vaoCacheGlIndex_t;
 #define SHADERNUM_BITS 14
 #define MAX_SHADERS (1 << SHADERNUM_BITS)
 
-#define MAX_FBOS 64
+#define MAX_FBOS 72
+#define MAX_EXPOSURE_VIEWS 4
 #define MAX_VISCOUNTS 5
 #define MAX_VAOS 4096
 
@@ -1336,7 +1337,18 @@ typedef struct {
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
+
+    qboolean videoAccumReady; /* screenScratchFbo holds the motion blurred video frame to capture */
 } backEndState_t;
+
+// The auto exposure of one camera on screen: split screen draws several a frame
+typedef struct {
+    vec3_t origin;
+    int order;         // the place of the view among those of its frame
+    int frame;         // last drawn; 0 never
+    int measured;      // the frame its levels were last measured
+    qboolean adapted;  // else it takes the first measure at once
+} exposureView_t;
 
 typedef struct {
     qboolean registered;
@@ -1377,8 +1389,10 @@ typedef struct {
     image_t* screenScratchImage;
     image_t* textureScratchImage[2];
     image_t* quarterImage[2];
+    // of the view being post processed, see RB_SelectExposureView
     image_t* calcLevelsImage;
-    image_t* targetLevelsImage;
+    image_t* viewLevelsImage[MAX_EXPOSURE_VIEWS];
+    image_t* viewTargetLevelsImage[MAX_EXPOSURE_VIEWS];
     image_t* fixedLevelsImage;
     image_t* sunShadowDepthImage[4];
     image_t* screenShadowImage;
@@ -1394,11 +1408,21 @@ typedef struct {
     FBO_t* depthFbo;
     FBO_t* pshadowFbos[MAX_DRAWN_PSHADOWS];
     FBO_t* screenScratchFbo;
+    image_t* videoAccumImage; /* motion blur sum of video sub-frames, created on first use */
+    FBO_t* videoAccumFbo;
+    image_t* videoYuvImage; /* a video frame packed as I420 bytes, 4 per texel; created on first use */
+    FBO_t* videoYuvFbo;
+    shaderProgram_t videoYuvShader;
+    qboolean videoYuvTried; /* the shader and target were made (or failed) once */
     FBO_t* waterDepthFbo;
     FBO_t* textureScratchFbo[2];
     FBO_t* quarterFbo[2];
     FBO_t* calcLevelsFbo;
     FBO_t* targetLevelsFbo;
+    FBO_t* viewLevelsFbo[MAX_EXPOSURE_VIEWS];
+    FBO_t* viewTargetLevelsFbo[MAX_EXPOSURE_VIEWS];
+    exposureView_t exposureViews[MAX_EXPOSURE_VIEWS];
+    exposureView_t* exposureView;
     FBO_t* sunShadowFbo[4];
     FBO_t* screenShadowFbo;
     FBO_t* screenSsaoFbo;
@@ -1579,6 +1603,7 @@ extern cvar_t* r_picmip;
 extern cvar_t* r_picmipExplosions;
 extern cvar_t* r_finish;
 extern cvar_t* r_maxQueuedFrames;
+extern cvar_t* r_videoReadbackBuffers;
 extern cvar_t* r_textureMode;
 extern cvar_t* r_offsetFactor;
 extern cvar_t* r_offsetUnits;
@@ -1860,6 +1885,29 @@ skin_t* R_GetSkinByHandle(qhandle_t hSkin);
 int R_ComputeLOD(trRefEntity_t* ent);
 
 const void* RB_TakeVideoFrameCmd(const void* data);
+const void* RB_AccumulateVideoFrameCmd(const void* data);
+qboolean RE_AccumulateVideoFrame(int subFrame, int numSubFrames, float weight);
+void RE_CaptureVideoFrame(int width, int height, byte* captureBuffer, byte* encodeBuffer, int format);
+void RE_FlushVideoFrames(void);
+void R_VideoReadbackShutdown(void);
+qboolean RB_VideoYuvConvert(int width, int height);
+
+/*
+bt709 limited range RGB -> Y'CbCr in 1/32768 units: the integer arithmetic of
+ffmpeg's swscale for bgr24 -> yuv420p (scale=out_color_matrix=bt709:
+out_range=tv), checked byte for byte against ffmpeg 9. Y = (KY . rgb >> 15) + 16;
+U and V use the floored 2x2 average of each channel: (K . rgb >> 15) + 128.
+*/
+#define VIDEO_KY_R 5983
+#define VIDEO_KY_G 20127
+#define VIDEO_KY_B 2032
+#define VIDEO_KU_R (-3298)
+#define VIDEO_KU_G (-11094)
+#define VIDEO_KU_B 14392
+#define VIDEO_KV_R 14392
+#define VIDEO_KV_G (-13073)
+#define VIDEO_KV_B (-1320)
+qboolean GLSL_InitVideoYuvShader(void);
 
 shader_t* R_FindShader(const char* name, int lightmapIndex, qboolean mipRawImage);
 shader_t* R_FindShaderEx(const char* name, int lightmapIndex, qboolean mipRawImage, int realLightmapIndex);
@@ -2134,7 +2182,16 @@ typedef struct {
     byte* captureBuffer;
     byte* encodeBuffer;
     qboolean motionJpeg;
+    int format;     /* VIDEOFRAME_BGR or VIDEOFRAME_I420 */
+    qboolean async; /* through the pixel buffer ring: handed over a few frames later */
 } videoFrameCommand_t;
+
+typedef struct {
+    int commandId;
+    int subFrame;
+    int numSubFrames;
+    float weight;
+} videoAccumCommand_t;
 
 typedef struct {
     int commandId;
@@ -2177,7 +2234,8 @@ typedef enum {
     RC_POSTPROCESS,
     RC_EXPORT_CUBEMAPS,
     RC_BLOOM_SCENE,
-    RC_BLOOM
+    RC_BLOOM,
+    RC_VIDEOACCUM
 } renderCommand_t;
 
 typedef struct {

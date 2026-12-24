@@ -957,6 +957,8 @@ typedef struct {
 
 static consoleCommand_t commands[] = {
     {"viewpos", CG_Viewpos_f},
+    {"demostate", CG_DemoState_f},
+    {"dc", CG_Director_f},
     {"+scores", CG_ScoresDown_f},
     {"-scores", CG_ScoresUp_f},
     {"+acc", CG_AccDown_f},
@@ -1021,6 +1023,7 @@ static consoleCommand_t commands[] = {
     {"print", CG_Print_f},
     {"kill", CG_Kill_f},
     {"clientmute", CG_ClientMute_f},
+    {"broadcast", CG_Broadcast_f},
     {"split", CG_Split_f},
     {"splitnext", CG_SplitNext_f},
 };

@@ -1938,6 +1938,8 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_hudedit.o \
   $(B)/$(BASEGAME)/cgame/cg_draw.o \
   $(B)/$(BASEGAME)/cgame/cg_drawtools.o \
+  $(B)/$(BASEGAME)/cgame/cg_demolog.o \
+  $(B)/$(BASEGAME)/cgame/cg_director.o \
   $(B)/$(BASEGAME)/cgame/cg_effects.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
@@ -1952,6 +1954,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_servercmds.o \
   $(B)/$(BASEGAME)/cgame/cg_snapshot.o \
   $(B)/$(BASEGAME)/cgame/cg_streamer.o \
+  $(B)/$(BASEGAME)/cgame/cg_broadcast.o \
   $(B)/$(BASEGAME)/cgame/cg_split.o \
   $(B)/$(BASEGAME)/cgame/cg_view.o \
   $(B)/$(BASEGAME)/cgame/cg_weapons.o \
