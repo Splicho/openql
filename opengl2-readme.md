@@ -84,11 +84,134 @@ Cvars for simple rendering features:
                                      1-16 - Some.
                                      17+  - Too much!
 
+*  `r_taa`                          - Temporal anti-aliasing.  The view is
+                                   drawn a fraction of a pixel off each frame
+                                   (Halton 2,3, 8 phases) and the frames are
+                                   blended along the motion of what is on
+                                   screen.  Needs a render target: if r_hdr
+                                   is 0 and no other effect made one when the
+                                   renderer started, it takes a vid_restart.
+                                   Works with or without multisampling.
+                                     0 - Off. (default)
+                                     1 - Always.
+                                     2 - Only while a demo is playing.
+
+*  `r_taaFeedback`                  - How much of the history is kept each
+                                   frame, 0.5 to 0.98.  Higher: smoother
+                                   edges and less shimmer, more trailing on
+                                   what moves. (default 0.9)
+
+*  `r_taaSharpen`                   - Sharpening after the resolve, 0 to 1 (default 0.45).
+                                   The history is never sharpened, only the
+                                   image passed on. (default 0.25)
+
+*  `r_taaDebug`                     - 1: the motion buffer (red/green the
+                                   motion, blue the speed).  2: what each
+                                   pixel is (red the view weapon, green an
+                                   entity, blue the distance).  3: print each
+                                   history reset (seek, camera jump, new map,
+                                   view size, off).
+
 *  `r_ssao`                         - Enable screen-space ambient occlusion.
                                    Currently eats framerate and has some
                                    visible artifacts.
                                      0 - No. (default)
                                      1 - Yes.
+
+*  `r_ao`                           - Ground-truth ambient occlusion (GTAO)
+                                   for corners, edges and joints. It only
+                                   darkens ambient light (lightmaps and the
+                                   light grid), never the sun or dynamic
+                                   lights, and adds a contact shadow under
+                                   players and items. Needs a restart.
+                                     0 - Off. (default)
+                                     1 - Game: half resolution, temporal.
+                                     2 - Capture: full resolution, more
+                                         samples.
+
+*  `r_aoIntensity`                  - Strength of the occlusion. (1.7)
+*  `r_aoRadius`                     - Search radius in world units. (160)
+*  `r_aoPower`                      - Contrast curve of the occlusion. (1.5)
+*  `r_aoDetail`                     - Small-scale occlusion from normal and
+                                   height maps, 0 to 1. (0.6)
+*  `r_aoContact`                    - Contact shadow under players and items,
+                                   0 to 1. (0.7)
+*  `r_aoMultiBounce`                - Brighten occlusion on light surfaces
+                                   (multi-bounce). 0 or 1. (1)
+*  `r_aoTemporal`                   - Weight of the new frame in the temporal
+                                   accumulation; lower is smoother. (0.15)
+*  `r_aoDebug`                      - 1 shows the occlusion alone.
+*  `r_aoProfile`                    - Print the GPU time of the occlusion
+                                   every N frames.
+
+*  `r_contactShadows`               - Screen-space contact shadows toward the
+                                   sun (when the map has one and the viewer
+                                   stands in it) or the light grid's main
+                                   direction at the viewer: players look
+                                   grounded on floors and stairs. Only the
+                                   direct share of the light is darkened;
+                                   with r_ao, r_sunShadows, r_playerShadows
+                                   and the blob shadow the darker one wins
+                                   (with the sun's shadow mask a player
+                                   shadow may add to it, never lighten).
+                                   Fullbright skins get none. Only what the
+                                   viewer sees can cast. Needs a restart.
+                                     0 - Off. (default)
+                                     1 - Always.
+                                     2 - Only while a demo plays.
+
+*  `r_contactShadowStrength`        - Direct light a contact shadow takes
+                                   away, 0 to 1; 0 skips the pass. (0.7)
+*  `r_contactShadowLength`          - March length in world units. (28)
+*  `r_contactShadowSteps`           - March steps, 4 to 32. (12)
+*  `r_contactShadowThickness`       - Assumed thickness of what is on
+                                   screen; larger haloes. (14)
+*  `r_contactShadowDistance`        - Fade-out distance. (1800)
+*  `r_contactShadowResolution`      - 1 full-resolution march (capture),
+                                   2 half resolution filtered up (game). (2)
+*  `r_contactShadowDebug`           - 1 shows the visibility alone, 2 also
+                                   prints the light used.
+*  `r_contactShadowProfile`         - Print the GPU time of the pass every
+                                   N frames.
+
+*  `r_ssgi`                         - Screen-space indirect light: one bounce
+                                   of the light on screen onto the surfaces
+                                   near it (lava on the walls beside it, an
+                                   explosion on the wall it hits, a lit
+                                   coloured wall on the floor). Gathered at
+                                   half resolution in the post process from
+                                   the lit frame and its depth, accumulated
+                                   over frames, and added by the next
+                                   frame's main pass to the diffuse light
+                                   only (never specular, sky, sprites or the
+                                   view weapon). What hides behind a nearer
+                                   surface gives nothing, so no light leaks
+                                   through walls; light from near the screen
+                                   edges fades in. What counts as a bright
+                                   emitter (fire, explosions, lava) is
+                                   judged on screen, with the tone mapper's
+                                   exposure (r_autoExposure included).
+                                   Needs the scene framebuffer (switched on
+                                   with it) and a restart.
+                                     0 - Off: no pass, no target. (default)
+                                     1 - On.
+                                     2 - Only while a demo plays.
+*  `r_ssgiStrength`                 - Strength of the indirect light, 0 to 4.
+                                   1 is one physical bounce, 2 reads in
+                                   play, 3 to 4 for captures. 0 skips the
+                                   passes. (2)
+*  `r_ssgiRadius`                   - How far the light reaches, in world
+                                   units, 32 to 512. (192)
+*  `r_ssgiQuality`                  - 0 game: gathered at a quarter of the
+                                   resolution (GPU time at 1440p: about
+                                   0.22 ms on an RTX 4070, 0.3 ms on an
+                                   Apple M5 Pro). 1 half resolution (0.7 /
+                                   1.1 ms). 2 half resolution, more samples,
+                                   for captures (1.1 / 1.8 ms). Higher is
+                                   sharper and less noisy, not brighter. (0)
+*  `r_ssgiDebug`                    - 1 shows the indirect light alone.
+*  `r_ssgiProfile`                  - Print the GPU time of the indirect light
+                                   every N frames.
 
 Cvars for HDR and tonemapping:
 

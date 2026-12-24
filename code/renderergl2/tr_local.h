@@ -95,6 +95,12 @@ typedef struct {
     vec3_t ambientLight;
     int ambientLightInt;
     vec3_t directedLight;
+
+    // r_taa (tr_taa.c): the entity in the frame before, when it was found
+    qboolean taaPrevValid;
+    vec3_t taaPrevOrigin;
+    vec3_t taaPrevAxis[3];
+    float taaPrevLerp;    // its vertex blend between this frame's two frames, < 0: as now
 } trRefEntity_t;
 
 typedef struct {
@@ -420,6 +426,7 @@ typedef struct shader_s {
     int contentFlags;
 
     qboolean entityMergable;
+    qboolean shadowDecal;     // the blob shadow under players (markShadow): the contact shadows keep it from darkening twice
 
     qboolean isSky;
     skyParms_t sky;
@@ -669,6 +676,16 @@ typedef enum {
     UNIFORM_EFFECTRECT,
     UNIFORM_EFFECTPARAMS,
 
+    UNIFORM_AOMAP,
+    UNIFORM_AOPARAMS,
+
+    UNIFORM_CONTACTSHADOWMAP,
+    UNIFORM_CONTACTSHADOWPARAMS,
+
+    UNIFORM_SSGIMAP,
+    UNIFORM_SSGIPARAMS,
+    UNIFORM_SSGIREPROJECT,
+
     UNIFORM_COUNT
 } uniform_t;
 
@@ -788,6 +805,14 @@ typedef struct {
     float zFar;
     float zNear;
     stereoFrame_t stereoFrame;
+
+    // r_taa (tr_taa.c): the anti-aliased view of the frame, its jitter
+    // (added to projectionMatrix[8] and [9]) and the camera of the frame before
+    qboolean taaView;
+    qboolean taaReset;
+    float taaJitter[2];
+    float taaCameraMove;
+    float taaPrevViewProj[16];
 } viewParms_t;
 
 typedef byte color4ub_t[4];
@@ -1331,8 +1356,10 @@ typedef struct {
     FBO_t* last2DFBO;
     qboolean colorMask[4];
     qboolean depthFill;
+    int prepassPart; /* depth prepass split for the contact shadows: 1 the world, 2 the models, 0 all */
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
+    qboolean velocityFill;   /* the depth fill in progress is the entity motion of r_taa */
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
@@ -1632,6 +1659,9 @@ extern cvar_t* r_depthPrepass;
 extern cvar_t* r_ssao;
 
 extern cvar_t* r_depthHaze;
+extern cvar_t* r_ao;
+extern cvar_t* r_aoDetail;
+extern cvar_t* r_aoMultiBounce;
 extern cvar_t* r_depthHazeAmount;
 extern cvar_t* r_depthHazeNear;
 extern cvar_t* r_depthHazeFar;
@@ -1689,7 +1719,7 @@ occlusion read the depth prepass.  Asking for either implies what it needs, so
 each works from a single switch and switching it off leaves nothing behind.
 */
 #define R_SUNLIGHT_MODE() (r_sunlightMode->integer ? r_sunlightMode->integer : (r_sunShadows->integer ? 1 : 0))
-#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer)
+#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer || r_ao->integer || r_contactShadows->integer)
 extern cvar_t* r_shadowFilter;
 extern cvar_t* r_shadowBlur;
 extern cvar_t* r_shadowMapSize;
@@ -2232,6 +2262,66 @@ void R_WaterRefractionInit(void);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
+
+/* ambient occlusion (tr_ao.c) */
+#define AO_TMU 7 /* the main pass reads the occlusion here; bound again before each draw */
+void R_AoInit(void);
+void R_AoShutdown(void);
+void R_AoStartup(void);
+qboolean R_AoActive(void);
+void RB_AoBindResult(void);
+void RB_AoEndView(void);
+void RB_AoPass(FBO_t* viewFbo);
+void RB_AoDebug(FBO_t* fbo);
+
+/* screen space contact shadows (tr_contactshadow.c) */
+#define CS_TMU 11 /* the main pass reads the visibility here; bound again before each draw (13 is DSHADOW_TMU, a sampler2DShadow in lightall; 10 is FX-42's WET_TMU) */
+extern cvar_t* r_contactShadows;
+extern cvar_t* r_contactShadowStrength;
+void R_ContactShadowInit(void);
+void R_ContactShadowShutdown(void);
+void R_ContactShadowStartup(void);
+qboolean R_ContactShadowActive(void);
+qboolean R_ContactShadowSunLit(void);
+const char* R_ContactShadowFailure(void);
+void R_ContactShadowLight(vec3_t dir, float* weight, qboolean* sun);
+void RB_ContactShadowBindResult(void);
+void RB_ContactShadowEndView(void);
+void RB_ContactShadowPass(FBO_t* viewFbo);
+qboolean RB_ContactShadowSplitPrepass(FBO_t* viewFbo);
+void RB_ContactShadowCaptureWorldDepth(FBO_t* viewFbo);
+void RB_ContactShadowDebug(FBO_t* fbo);
+
+/* screen space indirect light (tr_ssgi.c) */
+#define SSGI_TMU 15 /* the main pass reads the indirect light here; bound again before each draw */
+extern cvar_t* r_ssgi;
+extern cvar_t* r_ssgiStrength;
+extern cvar_t* r_ssgiRadius;
+extern cvar_t* r_ssgiQuality;
+void R_SsgiInit(void);
+void R_SsgiShutdown(void);
+void R_SsgiStartup(void);
+qboolean R_SsgiSupported(void);
+const char* R_SsgiFailure(void);
+void RB_SsgiPost(FBO_t* fbo, ivec4_t box);
+void RB_SsgiSetParams(shaderProgram_t* sp, const shaderCommands_t* input, const shaderStage_t* pStage);
+
+/* temporal anti-aliasing (tr_taa.c) */
+extern cvar_t* r_taa;
+extern cvar_t* r_taaSharpen;
+extern cvar_t* r_taaFeedback;
+extern cvar_t* r_taaDebug;
+void R_TaaInit(void);
+void R_TaaShutdown(void);
+const char* R_TaaFailure(void);
+qboolean R_TaaBeginScene(const refdef_t* fd);
+void R_TaaJitterView(viewParms_t* parms);
+void R_TaaEndView(viewParms_t* parms);
+GLuint R_TaaMotionTexture(void);
+void RB_TaaMotionStage(const shaderCommands_t* input);
+void RB_TaaMotion(drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_Taa(FBO_t* fbo, ivec4_t box);
+void RB_TaaEndFrame(void);
 
 #define MAX_POLYS 600
 #define MAX_POLYVERTS 3000

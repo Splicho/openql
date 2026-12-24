@@ -2480,6 +2480,7 @@ static shader_t* FinishShader(void) {
 
     ComputeVertexAttribs();
 
+    shader.shadowDecal = !Q_stricmp(shader.name, "markShadow");
     return GeneratePermanentShader();
 }
 
