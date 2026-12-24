@@ -45,6 +45,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define RDF_NOWORLDMODEL 0x0001
 #define RDF_HYPERSPACE 0x0004
+// A world scene that only runs what simulates over time (the missile smoke
+// volume) and draws nothing: the smoke prewarm of a demo seek.  A frame whose
+// only scene is one of these, with no 2D drawn either, is not presented.
+// Renderers that do not know it draw the scene as usual.
+#define RDF_SIMULATE 0x0040
 
 typedef struct {
     vec3_t xyz;
@@ -72,6 +77,19 @@ typedef enum {
     RT_SPARK,
     RT_BEAM_Q3MME,
     RT_RAIL_RINGS_Q3MME,
+
+    // Missile smoke event for cg_smoke 1 and 2, consumed by renderergl2 (only
+    // sent when r_smokeCaps says the renderer takes it).  origin: puff
+    // position, oldorigin: missile velocity, radius: trail radius, frame:
+    // game time of the puff in ms, oldframe: lifetime in ms, skinNum: trail
+    // id (entity number), hModel: 1 rocket, 2 grenade.
+    // With cg_smoke 2 it also tells the volume what moves through it
+    // (frame: game time, skinNum: id): hModel 3 a player (origin,
+    // oldorigin: velocity, axis[0]/axis[1]: box), 4 a missile (origin,
+    // oldorigin: velocity, radius, oldframe: weapon), 5 an explosion
+    // (origin, radius, oldframe: weapon), 6 a rail shot (origin to
+    // oldorigin, radius).
+    RT_SMOKE,
 
     RT_MAX_REF_ENTITY_TYPE
 } refEntityType_t;

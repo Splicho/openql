@@ -318,6 +318,21 @@ Cvars for the sunlight and cascaded shadow maps:
                                      4096 - 4096x4096, indistinguishable from
                                             2048.
 
+Shot trails (cgame, with cg_smoke 1 or 2):
+
+*  `cg_shotSmoke`                   - A very thin line of smoke along every
+                                   shotgun pellet (the game's own pellet
+                                   pattern, from the barrels to the impact)
+                                   and machinegun, heavy machinegun or
+                                   chaingun bullet. Densest at the gun, it
+                                   drifts, rises and breaks up over about
+                                   3 s. Your own shots are gone within about
+                                   5 degrees of the crosshair. A busy fight
+                                   keeps the newest 1500 segments at full
+                                   strength; older trails fade out first.
+                                     0 - Off. (default)
+                                     1 - On; up to 2 for denser trails.
+
 Cvars that you probably don't care about or shouldn't mess with:
 
 *  `r_depthPrepass`                 - Do a depth-only pass before rendering.

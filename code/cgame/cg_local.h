@@ -141,6 +141,7 @@ typedef struct centity_s {
     qboolean currentValid;
 
     int muzzleFlashTime;
+
     int previousEvent;
     int teleportFlag;
 
@@ -754,6 +755,8 @@ typedef struct {
     int soundBufferDelay[MAX_SOUNDBUFFER];
     qboolean soundBufferLocked;
     qboolean seeking;
+    qboolean seekStep;   // inside CG_DemoSeekStep: no event is played
+    qboolean prewarmSimulate;   // a smoke prewarm frame that only simulates: the scene goes as RDF_SIMULATE, no 2D
     int joinMenuCloseTime;
 
     int voiceChatTime;
@@ -1027,7 +1030,6 @@ typedef struct {
 
     qhandle_t smokePuffShader;
     qhandle_t smokePuffRageProShader;
-    qhandle_t shotgunSmokePuffShader;
     qhandle_t plasmaBallShader;
     qhandle_t waterBubbleShader;
     qhandle_t bloodTrailShader;
@@ -1646,6 +1648,11 @@ extern vmCvar_t cg_showmiss;
 extern vmCvar_t cg_footsteps;
 extern vmCvar_t cg_addMarks;
 extern vmCvar_t cg_brassTime;
+extern vmCvar_t cg_ambientParticles;
+extern vmCvar_t cg_ambientParticleDensity;
+extern vmCvar_t cg_ambientParticleSize;
+extern vmCvar_t cg_ambientParticleBrightness;
+extern vmCvar_t cg_ambientEmbers;
 extern vmCvar_t cg_bob;
 extern vmCvar_t cg_gun_frame;
 extern vmCvar_t cg_gun_x;
@@ -1912,7 +1919,8 @@ extern vmCvar_t cg_demoName;
 extern vmCvar_t cg_rocketStyle;
 
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
-extern vmCvar_t cg_smoke_SG;
+extern vmCvar_t cg_smoke;
+extern vmCvar_t cg_shotSmoke;
 extern vmCvar_t cg_specFov;
 extern vmCvar_t cg_switchOnEmpty;
 extern vmCvar_t cg_switchToEmpty;
@@ -2245,12 +2253,22 @@ void CG_PlayBloodSound(vec3_t origin);
 
 void CG_GibPlayer(vec3_t playerOrigin, vec3_t dir);
 qboolean CG_Q3GibsEnabled(void);
+// cg_eventfx.c
+qboolean CG_EventFxTeleport(int clientNum, const vec3_t origin, qboolean out);
+qboolean CG_EventFxJumpPad(centity_t* cent);
+void CG_EventFxImpact(int weapon, int clientNum, const vec3_t origin, const vec3_t dir, qboolean metal,
+                      const float* railColor);
+void CG_EventFxLightningHit(int shooter, int target, const vec3_t point, const vec3_t forward);
+void CG_EventFxReload_f(void);
+void CG_EventFxList_f(void);
+void CG_EventFxTest_f(void);
 qboolean CG_Q3BloodEnabled(void);
 qhandle_t CG_ElectroGibSparkShader(vec4_t color);
 void CG_BigExplode(vec3_t playerOrigin);
 
 void CG_Bleed(vec3_t origin, int entityNum);
 void CG_BloodSplatEffect(vec3_t origin, int entityNum);
+void CG_BloodSplatEffectDir(vec3_t origin, const vec3_t dir, int entityNum);
 void CG_SpawnParticleEffect(vec3_t origin, vec3_t vel, float size, float r, float g, float b, float a, float lifetime, int startTime, int flags, qhandle_t shader);
 void CG_SpecAutoFollow(int clientNum, int mode);
 void CG_AddGameEvent(int clientNum, qhandle_t icon, const char* what);
@@ -2261,6 +2279,9 @@ localEntity_t* CG_MakeExplosion(vec3_t origin, vec3_t dir, qhandle_t hModel, qha
 
 void CG_ProcessSnapshots(void);
 void CG_DemoRewind(int snapshotNum, int serverCommandSequence);
+void CG_DemoSeekStep(int serverTime);
+void CG_DemoState_f(void);
+qboolean CG_PlayerUsesEnemyColors(int clientNum);
 
 void CG_LoadingString(const char* s);
 void CG_LoadingItem(int itemNum);
@@ -2499,6 +2520,13 @@ qboolean trap_GetEntityToken(char* buffer, int bufferSize);
 
 void CG_ClearParticles(void);
 void CG_AddParticles(void);
+
+//
+// cg_ambient.c
+//
+void CG_AmbientInit(void);
+void CG_AmbientReset(void);
+void CG_AddAmbientParticles(void);
 void CG_ParticleSnow(qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb, float range, int snum);
 void CG_ParticleSmoke(qhandle_t pshader, centity_t* cent);
 void CG_AddParticleShrapnel(localEntity_t* le);
@@ -2510,5 +2538,27 @@ void CG_ParticleMisc(qhandle_t pshader, vec3_t origin, int size, int duration, f
 void CG_ParticleExplosion(char* animStr, vec3_t origin, vec3_t vel, int duration, int sizeStart, int sizeEnd);
 extern qboolean initparticles;
 int CG_NewParticleArea(int num);
+
+//
+// cg_smoke.c
+//
+typedef enum {
+    SMOKE_TRAIL_ROCKET = 1,
+    SMOKE_TRAIL_GRENADE = 2,
+    // what moves through volumetric smoke (cg_smoke 2)
+    SMOKE_MOVER_PLAYER = 3,
+    SMOKE_MOVER_MISSILE = 4,
+    SMOKE_EVENT_EXPLOSION = 5,
+    SMOKE_EVENT_RAIL = 6,
+    SMOKE_SHOT = 8
+} smokeTrailType_t;
+
+int CG_SmokeMode(void);
+void CG_SmokeTrailPuff(const vec3_t origin, const vec3_t velocity, int time, int life, float radius, int trail, smokeTrailType_t type);
+void CG_SmokeAddInteractions(void);
+void CG_SmokeExplosion(int weapon, const vec3_t origin);
+void CG_SmokeRail(const vec3_t start, const vec3_t end);
+void CG_RecordShotOrigin(int client, const refEntity_t* gun, const refEntity_t* barrel, int weapon, qboolean view);
+void CG_ShotSmoke(int entityNum, int weapon, const vec3_t from, const vec3_t end);
 
 #endif // CG_LOCAL_H
