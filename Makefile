@@ -1460,7 +1460,10 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shade_calc.o \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
+  $(B)/renderergl2/tr_fluid.o \
+  $(B)/renderergl2/tr_smoke.o \
   $(B)/renderergl2/tr_sky.o \
+  $(B)/renderergl2/tr_ssr.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1495,7 +1498,27 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/shadowfill_vp.o \
   $(B)/renderergl2/glsl/shadowmask_fp.o \
   $(B)/renderergl2/glsl/shadowmask_vp.o \
+  $(B)/renderergl2/glsl/fluid_common_fp.o \
+  $(B)/renderergl2/glsl/fluid_composite_fp.o \
+  $(B)/renderergl2/glsl/fluid_drop_fp.o \
+  $(B)/renderergl2/glsl/fluid_drop_vp.o \
+  $(B)/renderergl2/glsl/fluid_mist_fp.o \
+  $(B)/renderergl2/glsl/fluid_mist_vp.o \
+  $(B)/renderergl2/glsl/fluid_smooth_fp.o \
+  $(B)/renderergl2/glsl/fluid_stain_fp.o \
+  $(B)/renderergl2/glsl/fluid_wet_fp.o \
+  $(B)/renderergl2/glsl/fluid_wet_vp.o \
+  $(B)/renderergl2/glsl/smoke_composite_fp.o \
+  $(B)/renderergl2/glsl/smoke_fullscreen_vp.o \
+  $(B)/renderergl2/glsl/smoke_march_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_fp.o \
+  $(B)/renderergl2/glsl/smoke_particle_vp.o \
+  $(B)/renderergl2/glsl/smoke_sim_cp.o \
   $(B)/renderergl2/glsl/ssao_fp.o \
+  $(B)/renderergl2/glsl/ssr_fp.o \
+  $(B)/renderergl2/glsl/ssr_vp.o \
+  $(B)/renderergl2/glsl/ssrgbuffer_fp.o \
+  $(B)/renderergl2/glsl/ssrgbuffer_vp.o \
   $(B)/renderergl2/glsl/ssao_vp.o \
   $(B)/renderergl2/glsl/texturecolor_fp.o \
   $(B)/renderergl2/glsl/texturecolor_vp.o \
@@ -1939,12 +1962,18 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_draw.o \
   $(B)/$(BASEGAME)/cgame/cg_drawtools.o \
   $(B)/$(BASEGAME)/cgame/cg_effects.o \
+  $(B)/$(BASEGAME)/cgame/cg_gorestain.o \
+  $(B)/$(BASEGAME)/cgame/cg_gorefluid.o \
+  $(B)/$(BASEGAME)/cgame/cg_wetness.o \
+  $(B)/$(BASEGAME)/cgame/cg_eventfx.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_smoke.o \
+  $(B)/$(BASEGAME)/cgame/cg_ambient.o \
   $(B)/$(BASEGAME)/cgame/cg_players.o \
   $(B)/$(BASEGAME)/cgame/cg_playerstate.o \
   $(B)/$(BASEGAME)/cgame/cg_predict.o \

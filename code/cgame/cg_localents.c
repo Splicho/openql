@@ -102,6 +102,26 @@ void CG_BloodTrail(localEntity_t* le) {
     t = step * ((cg.time - cg.frametime + step) / step);
     t2 = step * (cg.time / step);
 
+    if (CG_GoreFluidOn()) {
+        /* FX-17: liquid drops shed along the way instead of flat spray sprites */
+        if (cg.time - le->startTime > 1500) {
+            return;
+        }
+        for (; t <= t2; t += step) {
+            vec3_t vel;
+
+            BG_EvaluateTrajectory(&le->pos, t, newOrigin);
+            BG_EvaluateTrajectoryDelta(&le->pos, t, vel);
+            VectorScale(vel, 0.3f, vel);
+            vel[0] += crandom() * 25.0f;
+            vel[1] += crandom() * 25.0f;
+            vel[2] += crandom() * 25.0f;
+            CG_GoreFluidSpawn(newOrigin, vel, 0.7f + 0.6f * random(), FLUID_DROP, 1.0f,
+                              (rand() & 3) == 0 ? GORE_STAIN_DROP : -1, t);
+        }
+        return;
+    }
+
     for (; t <= t2; t += step) {
         BG_EvaluateTrajectory(&le->pos, t, newOrigin);
 
@@ -171,8 +191,14 @@ void CG_FragmentBounceMark(localEntity_t* le, trace_t* trace) {
 
     if (le->leMarkType == LEMT_BLOOD) {
         radius = 16 + (rand() & 31);
-        CG_ImpactMark(cgs.media.bloodSprayShaders[rand() & 3], trace->endpos, trace->plane.normal, random() * 360,
-                      1, 1, 1, 1, qtrue, radius, qfalse);
+        if (CG_GoreActive()) {
+            /* stock body parts thrown by cg_gore: the FX-16 stains (masks, runs) */
+            CG_GoreStainMark(cgs.media.bloodSprayShaders[rand() & 3], trace->endpos, trace->plane.normal, radius, 1.0f,
+                             GORE_STAIN_CHUNK);
+        } else {
+            CG_ImpactMark(cgs.media.bloodSprayShaders[rand() & 3], trace->endpos, trace->plane.normal, random() * 360,
+                          1, 1, 1, 1, qtrue, radius, qfalse);
+        }
     } else if (le->leMarkType == LEMT_ELECTROGIB) {
         CG_ImpactMark(cgs.media.burnMarkShader, trace->endpos, trace->plane.normal,
                       random() * 360, 1, 1, 1, 1, qtrue, 5, qfalse);
@@ -1060,6 +1086,14 @@ void CG_AddLocalEntities(void) {
 
             case LE_SHOWREFENTITY:
                 CG_AddRefEntity(le);
+                break;
+
+            case LE_GORE_BLOOD:
+                CG_AddGoreBlood(le);
+                break;
+
+            case LE_GORE_CHUNK:
+                CG_AddGoreChunk(le);
                 break;
         }
     }

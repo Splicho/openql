@@ -883,6 +883,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.jumpPad, cent, cent->lerpOrigin, NULL, NULL)) {
                 break;
             }
+            CG_EventFxJumpPad(cent);
             {
                 vec3_t up = {0, 0, 1};
 
@@ -941,10 +942,12 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
         case EV_WATER_TOUCH:
             DEBUGNAME("EV_WATER_TOUCH");
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.watrInSound);
+            CG_WetSplash(cent->lerpOrigin, 0.6f);  // FX-42
             break;
         case EV_WATER_LEAVE:
             DEBUGNAME("EV_WATER_LEAVE");
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.watrOutSound);
+            CG_WetSplash(cent->lerpOrigin, 0.45f);  // FX-42
             break;
         case EV_WATER_UNDER:
             DEBUGNAME("EV_WATER_UNDER");
@@ -1141,6 +1144,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.playerTeleportIn, cent, position, NULL, NULL)) {
                 break;
             }
+            CG_EventFxTeleport(es->clientNum, position, qfalse);
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.teleInSound);
             CG_SpawnEffect(position);
             break;
@@ -1150,6 +1154,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (CG_FX_RunScript(EffectScripts.playerTeleportOut, cent, position, NULL, NULL)) {
                 break;
             }
+            CG_EventFxTeleport(es->clientNum, position, qtrue);
             trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.teleOutSound);
             CG_SpawnEffect(position);
             break;
@@ -1227,18 +1232,21 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_HIT");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitPlayer(es->weapon, position, dir, es->otherEntityNum);
+            CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
         case EV_MISSILE_MISS:
             DEBUGNAME("EV_MISSILE_MISS");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT);
+            CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
         case EV_MISSILE_MISS_METAL:
             DEBUGNAME("EV_MISSILE_MISS_METAL");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL);
+            CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
         case EV_RAILTRAIL:
@@ -1264,6 +1272,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_BULLET_HIT_WALL");
             ByteToDir(es->eventParm, dir);
             CG_Bullet(es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD);
+            CG_WetImpact(es->pos.trBase, WP_MACHINEGUN);  // FX-42
             break;
 
         case EV_BULLET_HIT_FLESH:
@@ -1661,7 +1670,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
                 break;
             }
             if (!(es->eFlags & EF_KAMIKAZE)) {
-                if (CG_Q3GibsEnabled()) {
+                if (CG_Q3GibsEnabled() || (CG_GoreActive() && cgs.media.gibSound)) {
                     trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                       cgs.media.gibSound);
                 } else {
@@ -1674,6 +1683,9 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
                 VectorSet(dir, 0, 0, 1);
             } else {
                 dir[2] += 0.6f;
+            }
+            if (CG_GoreGibPlayer(cent, dir)) {
+                break;
             }
             CG_GibPlayer(cent->lerpOrigin, dir);
             break;
@@ -1732,6 +1744,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_MISS_DMGTHROUGH");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall_DmgThrough(position, dir, es->weapon);
+            CG_WetImpact(position, es->weapon);  // FX-42
             break;
         case EV_THAW_PLAYER:
             DEBUGNAME("EV_THAW_PLAYER");
@@ -1886,7 +1899,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 }
 
 qboolean CG_EventIsStale(void) {
-    return cg.seeking && cg.time - cg.snap->serverTime > 100;
+    return cg.seekStep || (cg.seeking && cg.time - cg.snap->serverTime > 100);
 }
 
 void CG_CheckEvents(centity_t* cent) {

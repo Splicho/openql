@@ -43,6 +43,322 @@ If the reader needs the original failure analysis, sections 9-10 are retained be
 
 ---
 
+## Liquid gore (FX-17)
+
+`cg_goreQuality 1` (default, for play) or `2` (video capture) with `cg_gore >= 1`
+turns the blood of cg_gore into a liquid drawn by renderergl2 (`r_fluidCaps 1`):
+drops and lumps simulated in `cg_gorefluid.c`, screen-space fluid surfaces,
+one lit stain layer for every stain, run and pool (`cg_gorestain.c`), mist and
+dye as volumes (`tr_fluid.c`). `0` keeps the FX-16 sprites and decals; since
+FX-27 its stains go to the renderer's stain layer too (`cg_goreStainLayer`, below),
+and its flying drops and mist multiply what is behind them like the stains do
+(`gore/drop`, `gore/mist`: absorption textures, `GL_ZERO GL_ONE_MINUS_SRC_COLOR`),
+so they are as dark as the place they fly through instead of lit by the light grid.
+
+Cost controls (archived; a budget of 0 follows cg_goreQuality):
+
+| cvar | default | meaning |
+|---|---|---|
+| `cg_goreMaxDrops` | 0 (600 at q1, 1200 at q2) | drops and lumps simulated at once; over it up to 32 a frame of the farthest from the camera shrink away (0.5 s) for nearer new ones, and any other new drop only leaves its stain |
+| `cg_goreMaxStains` | 0 (1024 at q1, 1536 at q2; at most 1638) | stains in the stain layer; past 3/4 of it the oldest start their 5 s fade, and far past it a new stain is not made |
+| `cg_goreMarkTime` | 0 (cg_impactMarkTime) | stain life in ms, never under 15 s with liquid gore (the last 5 s it thins out, edges first, and dries) |
+| `cg_goreDropLife` | 1 | scale of how long a stuck drop or lump stays (up to 4) |
+| `cg_goreAmount` | 1 | how much blood, 0.25 .. 2: fewer and bigger drops below 1, bigger above |
+| `cg_goreLodNear` | 600 | up to here (units) every drop is simulated |
+| `cg_goreLodFar` | 1600 | up to here half the drops (each with the blood of two) and half the mist; beyond, out of the PVS or outside the view cone (past 160 units) no drop is simulated, only its stain is left where its arc lands, and no mist. New mist also stops while a frame already has 48 puffs (96 at q2) |
+| `cg_goreStainLayer` | 1 | FX-27: at `cg_goreQuality 0`, when the renderer keeps a stain layer (`r_fluidCaps 3`), the stains go there instead of being polygons: overlapping stains merge (the largest of them, `GL_MAX`) and are shaded matte, the scene multiplied by what the blood lets through, so an overlap does not darken twice. 0: the FX-25 polygon stains (also what opengl1 and other renderers get) |
+| `cg_goreStats` | 0 (not saved) | 1: CPU time of the gore simulation, stains and bursts once a second; 2: every frame; 3: also the live stains by kind (splats, trail stretches, runs, beads) and splat size every frame |
+| `r_fluidStats` | 0 (not saved) | 1: GPU time of the copy, stain (layer + shading), drop and mist passes once a second (average and worst); 2: every frame |
+| `r_fluidSkip` | 0 (not saved) | debug: 1 no stains, 2 no drops, 4 no mist, 8 stain gloss shaded to the last drop (as before FX-27, for A/B images) |
+
+### The persistent stain table (FX-25, FX-27)
+
+The renderer keeps the stain layer from frame to frame; the cgame only sends
+what changed. `r_fluidCaps` says what the renderer can do: bit 1 takes
+`RT_FLUID` (drops, mist, stains), bit 2 keeps the stains; renderergl2 sets 3,
+other renderers 0 (the cgame then draws the FX-16/FX-25 polygons and sprites).
+
+- **The table.** 2048 slots (`FLUID_MAX_WET`), one per stain, the same index as
+  the cgame's `gs.wets[]` (`cg_gorestain.c`). A row is 5 RGBA float texels
+  (`R_FluidAddEntity`, `fluid_wet_vp`): centre + dryness, u half extent + uv
+  offset, v half extent + uv offset, normal + wetness, uv scale + thickness +
+  a code (0 a stain, `1 + drain` a run draining from the top, `-(1 + drain)` a
+  wall splat draining into its runs, 0.5 a trail stretch). The shape is the
+  stain shader's first image (its mask).
+- **Messages** (`refEntity_t`, `reType RT_FLUID`). `frame FLUID_WET`, `skinNum`
+  the slot: thickness 0 (or no shader) frees the slot, anything else
+  (re)writes the row; the row is marked dirty. `frame FLUID_WET_SCENE` once a
+  scene: draw the table in this scene; `oldframe 1` first forgets it all. The
+  cgame sends that clear when it is out of step: a demo seek (time going
+  back), a new cgame or renderer (`CG_GoreStainRegister`), or stains coming
+  back on after `cg_addMarks 0` / liquid gore off.
+- **When the cgame sends a stain** (`CG_GoreDrawWets`): when new; every frame
+  while it grows, crawls (runs), drains or fades; a trail stretch whenever it
+  has grown; once settled (`CG_GoreWetSettle`: grown, crawled and drained)
+  only when the refresh sweep passes its slot (`WET_REFRESH`, all 2048 slots
+  every 100 ms) and its bytes (thickness, dryness, wetness, drain) changed;
+  when it expires, as freed. A paused demo sends nothing.
+- **Renderer side** (`tr_fluid.c`). `Fluid_WetSync`: when shapes came, went or
+  changed, the live slots are grouped by mask (a counting sort, at most 32
+  shapes) into an order texture; dirty rows go up in runs (gaps of up to 8
+  clean rows sent along), or the whole table after a clear. `Fluid_WetPass`
+  culls the rows to the view frustum for the scissor box and the light
+  bounds. `Fluid_DrawWet`: one instanced-like draw per shape (6 vertices a
+  stain, the vertex shader reads its row), each stain a deferred decal over
+  the depth copy writing thickness, wetness and dryness into the stain layer
+  with `GL_MAX`, so overlapping stains are one pool; then one full-screen
+  pass shades the layer over the scene (`fluid_stain_fp`). A stain under
+  about 1.5 pixels across is dropped in the vertex shader.
+- **Budget.** `cg_goreMaxStains` (1024 at q1, 1536 at q2, at most 1638 with
+  what is fading); past 3/4 of it up to 8 a frame start their 5 s fade, the
+  smallest of the oldest 48 first (trail dots and spatter before big pools).
+- **FX-27 cost.** The settled scene (`work/FX-27/tools/idle.py`: 5 bursts on a
+  floor, 25 s later, 1440p, RTX 4070) went from 0.74-0.77 ms to 0.40-0.53 ms
+  GPU: a stain whose gloss is under 3% is shaded by its colour alone (the
+  relief, light grid, dynamic lights, cube map and screen-space reflection
+  run only where it is still wet; this was most of the shading time once the
+  stains live their whole life), and a blob running down a wall leaves one
+  stain a stretch (`CG_GoreTrail`: a band as wide as the blob, round at both
+  ends, that grows with it; a new stretch past 40 units, a bend, another wall
+  or a thinner blob) instead of a splat every few units (hundreds a burst on a
+  wall). What is left is the layer itself: the pixels of big overlapping
+  floor pools.
+
+## Wet surfaces, r_wetness (FX-42)
+
+`r_wetness 1` (or `2`, demos only; default 0, latched: it builds the code
+into lightall at renderer start) in renderergl2. Blood stains and pools and
+the splashes of water make the surfaces under them wet: smoother, a little
+more reflective and a little darker where they are porous, so the cube maps
+(`r_cubeMapping`) and the screen space reflections (`r_ssr`) show a wet
+sheen on them.
+
+- **The mask.** A screen space mask (`_fluidWetness`, RGBA8, full
+  resolution), drawn right after the depth prepass and before the main pass
+  (`RB_WetnessPass`, tr_fluid.c): r how wet, g how much of it is blood that
+  shades its own sheen in the stain composite. Every stain of the kept stain
+  table (FX-25) is projected on the prepass depth as a deferred decal, the
+  same draw as the stain layer (`fluid_wet_vp/fp` with `WETNESS_MASK`), a
+  fifth larger for a damp halo past the blood; the wet patches of water
+  splashes are discs drawn the same way (`WATER_PATCH`). `GL_MAX` keeps the
+  wettest.
+- **Why screen space, not decal space.** Decal space would have every lit
+  fragment walk the stains near it (hundreds, through a grid rebuilt every
+  frame). The mask is one texture read per fragment plus one quad per
+  visible stain, and it follows whatever the blood lies on (floors, walls,
+  curves, brush models). A surface in front of a wet one is not wet by
+  mistake (each decal tests the depth against its plane, 2.5 units); a
+  translucent surface over a wet floor is never wet (only opaque stages
+  read the mask).
+- **lightall** (`USE_WETNESS`, only when r_wetness was on at start): reads
+  r at gl_FragCoord (as the ambient occlusion), flattens the normal map
+  towards the vertex normal (the film fills the relief), darkens the albedo
+  by up to 8% (smooth) to 32% (rough, porous), lowers the roughness to 0.06
+  and raises F0 by 35% (at least 0.04). Following Lagarde's wet surface
+  model. The fast path (no normal or specular mapping) only darkens, by up
+  to 20%: it has no specular to sharpen. Dynamic lights get the wet
+  roughness too.
+- **r_ssr.** The material pass reads the same mask: the cube map term it
+  hands the reflection pass uses the wet roughness and F0, as lightall does,
+  and its own roughness and F0 become a water film's where it is wet and not
+  blood with its own sheen (g). With wet surfaces on screen, every opaque
+  world surface may go into the material pass (`R_SsrMaterialParams`, x -1):
+  it reflects only where it is wet (dry pixels discard).
+- **Drying** (`CG_GoreSurfaceWetness`, cg_gorestain.c). Each stain sends how
+  wet it leaves the surface (a sixth texel of its row, `shaderRGBA[2]`): a
+  pool on a floor 1, a splat on a wall 0.75, a bead 0.8, a run or a trail
+  0.6, times a dry-out over its life: soaked for the first 10%, dry at 70%,
+  then the final fade. So it follows `cg_goreMarkTime` (or
+  `cg_impactMarkTime`). In 64 steps, so a settled stain is sent again only
+  when its byte changes (the refresh sweep). A stain in water leaves nothing
+  (under water all is wet already; the FX-32 dye and underwater look stay as
+  they are).
+- **Water splashes** (cg_wetness.c). A player jumping into or out of the
+  water (EV_WATER_TOUCH, EV_WATER_LEAVE: strength 0.6, 0.45) and a missile
+  or bullet hit in the water or up to 64 units over it (rocket, grenade,
+  BFG 1, prox 0.6, plasma 0.45, the rest 0.2) throw 5 to 16 throws out of
+  the water surface (found by halving along the vertical): a straight line
+  out, then down to where it lands. Where it lands above the water, not on
+  sky or what takes no marks, a wet patch (6 to 22 units across times the
+  strength) stays 1.5 to 7 s and dries from the edge in; on a floor it is
+  wetter than on a wall. At most 6 splashes a frame, 64 patches; they are
+  sent every frame (`RT_FLUID`, `FLUID_WATER_WET`).
+- **Cost.** The mask needs the prepass depth: with nothing else asking for a
+  prepass, it is drawn only in frames with something wet in the scene
+  (`R_WetnessWanted`), so a map without blood or splashes pays nothing. It
+  forces the render FBO (`R_ScenePassWanted`) like the other effects. With
+  r_wetness 0 nothing changes: the shaders are the same and no mask or
+  patch is made. Perf: `.work/FX-42/serve/perf.md`.
+
+| cvar | default | meaning |
+|---|---|---|
+| `r_wetness` | 0 | 0 off, 1 always, 2 demos only (latched) |
+| `r_wetnessStrength` | 1 | scales the mask, 0..2; 0 renders as if dry (A/B in one frame) |
+| `r_wetnessDebug` | 0 (not saved) | 1 the mask over the scene (cyan how wet, red where the blood shades its own sheen), 2 prints what the pass got once a second, 3 both |
+| `wetsplash [strength]` | command | a test splash where the view meets the water (or up to 64 units over it); prints how many patches it left |
+
+## Ambient particles and the `particle` command (FX-01)
+
+Ambient particles (`cg_ambientParticles`, code/cgame/cg_ambient.c) are defined
+by .fx scripts, not by a separate format:
+
+- Scripts: every `scripts/particles/*.fx` in alphabetical order, then
+  `scripts/particles/maps/<map>.fx`; a later block with the same name
+  replaces an earlier one. Shipped: `content/pak01/scripts/particles/ambient.fx`
+  (its header documents every setting).
+- Hooks: `ambient/dust`, `ambient/lava`, `ambient/flame`,
+  `ambient/surface/<shader>` (per-shader override; empty block = off).
+  A hook runs once per particle birth with `origin` (birth spot) and `dir`
+  (surface normal, up for dust).
+- New command `particle [{ settings }]`: hands the current ScriptVars (origin,
+  velocity, color, alpha, size, shader) plus the block settings (life,
+  endColor, endAlpha, endSize, glow/endGlow, fades, gravity, drag,
+  turbulence, drift, flicker, twinkle, stretch, minPixels, rate...) to a native
+  pool. Motion and fading per frame are native, so only births cost script time.
+  It also works in any other .fx script (impacts, teleports).
+- Scripts are kept in their own buffer (not EffectScripts), so `fxload` does not
+  drop them; `CG_FX_SetExtraScriptRange` lets them use the token cache.
+- After a hook has 16 recent results only one birth in 8 runs its script; the
+  others copy a recent result to their own spot.
+- Commands: `particlesReload` (re-read scripts and rescan the BSP),
+  `particlesList`. `cg_ambientParticleDebug 2` prints cost and script runs.
+- Shaders: `ioqlAmbientMote` (additive) and `ioqlAmbientParticle`
+  (premultiplied: colour = light added, alpha = coverage), so one particle can
+  go from glowing ember (glow 1) to dark ash (glow 0).
+
+### Zones (FX-02)
+
+`content/pak01/scripts/particles/zones.fx` (its header lists every hook) gives
+the default looks of zones found in the map at load:
+
+- From the BSP surfaces: water tops (`ambient/water/steam`, `.../drip` born on
+  the roof above the water, `.../insect`) and slime (`ambient/slime`).
+- From the entity lump (trigger brush bounds from the models lump):
+  `trigger_push` → `ambient/jumppad` (dir = push direction, parentVelocity =
+  launch velocity as AimAtTarget computes it, end = landing spot);
+  `trigger_teleport` → `ambient/teleporter` and `ambient/teleporter/exit`;
+  `trigger_hurt` (not over lava/slime) → `ambient/hurt` (flies).
+- Volumes around the camera: `ambient/underwater/bubble|speck` in water,
+  `ambient/outdoor/dust|leaf|smoke` where the sky is straight above (one
+  upward trace per 64-unit cell, cached; off with a space sky).
+- parentOrigin is the zone centre. Rates: per 64x64 of surface, per trigger
+  (pads, teleporters), per 64x64 of footprint up to 256x256 (hurt), per
+  64x64x64 cell (volumes).
+- New `particle` settings: `swirl` (rad/s around the zone's vertical axis),
+  `spin` (rad/s on screen), `lit` (0..1 tint by the light grid at birth),
+  `collide 2` (dies out of water).
+- One cvar per family, default 1: `cg_ambientWater`, `cg_ambientUnderwater`,
+  `cg_ambientJumppads`, `cg_ambientTeleporters`, `cg_ambientHurt`,
+  `cg_ambientOutdoor` (lava/flames stay under `cg_ambientEmbers`).
+- Sprites `ioqlZoneFly|Leaf|Bubble|Spark|Drop|Wisp` (scripts/ioql_zones.shader)
+  are drawn by `code/tools/gen_zone_sprites.py`.
+
+### Fish, hell skies, fog pits, splashes (FX-06)
+
+- `ambient/underwater/fish` (`cg_ambientFish`, default 1 under
+  cg_ambientParticles): the script runs once per school and is captured
+  (not pooled); fish have their own native state in cg_ambient.c
+  (`ambFish_t`, `ambSchool_t`, at most 96 fish / 16 schools, a third of
+  that per density 1). Each school heads for a goal in the water that it
+  can reach in a line; fish steer to it with cohesion, alignment and
+  separation, flee from the camera and players within `flee` units (the
+  school then picks a goal away from the threat and keeps it 2.5 s), and
+  slide along walls when the way out leaves the water. A probe ahead turns
+  them before the water ends; a fish that ends up out of it goes back to
+  its last spot in the water and dies after 1.5 s out. `rate` is schools
+  per 64x64x64 of water around the camera; a reset fills the water with as
+  many as a life of births would leave. The sprite (`ioqlZoneFish`) has
+  four frames of the swim cycle stacked; the draw faces the head along the
+  motion on screen, keeps it level and keeps the side it faced when it
+  swims at the camera. New particle settings `school` and `flee`.
+  `particlesList fish` prints each school (distance from the camera, speed,
+  panic) and an underwater setviewpos to watch it.
+- Hell or fire skies (sky shader name has hell, fire, inferno, lava, magma,
+  volcan or brimstone: ra3map1's fira3/firesky*, ts_ca1's tim_hell,
+  leftbehind's hellsky2bright): `ambient/outdoor/hell/ember|ash|smoke`
+  replace `ambient/outdoor/dust|leaf|smoke` when those blocks exist.
+- trigger_hurt whose top (−16..+64) overlaps a fog volume's bounds (fog
+  brushes' axial planes, LUMP_FOGS/BRUSHES/BRUSHSIDES/PLANES) run
+  `ambient/hurt/fog` (embers) instead of the flies. The load line prints
+  "N hurt zones (M in fog)".
+- Splashes: a particle of hook X that dies by collision crossing a liquid
+  surface runs `X/splash` just above it (the surface is bisected between
+  where it was four frames ago and where it is; at most 8 a frame).
+  Shipped: `ambient/water/drip/splash` (ripple and droplets),
+  `ambient/underwater/bubble/splash` (ring). New particle setting `flat 1`
+  lays the quad on the water (`ioqlZoneRipple`).
+
+### Zone tweaks (FX-11)
+
+- Hurt zones: a small trigger_hurt (up to 128x128) with a flame inside is a
+  burning torch, not a pit (ra3map1's six hurt zones are its torches): it is
+  left out. The load line counts them ("N on torches left out").
+- Flies (`ambient/hurt`) use `ioqlZoneFlyGlint` (dark body, wings with bright
+  front edges and a glint) with `twinkle`, so they flash as they turn, and
+  three times the rate. A hurt zone whose top is dark (light grid mean under
+  64, `AMB_DARK_LIGHT`) runs `ambient/hurt/dark` instead (glinting flies that
+  depend less on the light). Real pits with flies: eviscerated's grinders;
+  most other pits are fog pits.
+- Fog pits: particles of a fogged hurt zone are born up to the top of the fog
+  (at most 384 above the trigger) and three in four within 200 units of the
+  camera (and 120 of its height when it is in that range), since fog hides
+  everything farther; `ambient/hurt/fog` embers are bigger and brighter.
+- Fish: missiles (ET_MISSILE) in the water scare them from twice `flee`;
+  missile hits and misses (EV_MISSILE_*) and bullet hits (EV_BULLET_HIT_WALL)
+  in the water or right on it (24 units) make every fish within 320 units
+  (rocket, grenade; 400 BFG, 120 plasma, 80 bullets and the lightning gun,
+  whose hits come as missile events with weapon 0) dash away and their
+  school make off; each event is taken once (per entity, by event and spot).
+  Rockets, grenades and the BFG also run `ambient/underwater/blast` there (a
+  burst of bubbles, which ring at the surface through its /splash). `cg_ambientParticleDebug 3`
+  prints each such event.
+- Fish probe the water (ahead, above, where they are) every other frame:
+  about half the point-contents calls. The debug line prints water probes a
+  frame, splashes and blasts.
+- `particlesList fish` viewpoints are in mid water, up off the floor (at
+  least 48 over it and 20 under the surface, a little above the school) and
+  print the pitch to look at the school with; `particlesList zones` labels
+  hurt zones "hurt fog" or "hurt L<light>", and lists water again (a
+  `VectorCopy(..., seen[n++])` macro bug skipped it).
+- Splashes: `ambient/water/ripple` (an unseen drop born just over the water
+  that falls in; its /splash is a ring), drips twice as often.
+- Slime by colour: slime whose shader name has blue, red, yellow, purple or
+  orange runs `ambient/slime/<colour>` when that block exists
+  (troubledwaters' blue and red channels, `surfaceparm slime`, look like
+  glowing water); shipped: blue and red.
+
+## Event effects (FX-03)
+
+code/cgame/cg_eventfx.c runs .fx hooks on game events, each behind its own
+cvar (0 off by default, 1 on, 2 demos only):
+
+- `cg_eventFxTeleport`: `event/teleport/in`, `event/teleport/out`,
+  `event/respawn` (EV_PLAYER_TELEPORT_IN with no TELEPORT_OUT from the same
+  client in the last 250 ms is a respawn). Only when cg_fxfile has no
+  `player/teleportIn|Out`; the stock flash and sound still play.
+- `cg_eventFxImpacts`: `event/impact/<metal|stone>[/<weapon>]` from
+  CG_MissileHitWall (missiles, bullets, pellets; not flesh, LG or grapple).
+  Metal comes from EV_MISSILE_MISS_METAL or a short trace for SURF_METALSTEPS.
+  At most 8 per frame (a shotgun blast is 20 pellets).
+- `cg_eventFxRail`: `event/rail/impact`, colour1 = rail colour.
+- `cg_eventFxLightning`: `event/lightning/hit` when CG_LightningBolt's trace
+  ends on a client, every 45 ms per target; not on your own body in 1st person.
+- `cg_eventFxJumpPad`: `event/jumppad`, after the stock puff.
+- `cg_eventFxDistance` (3000) culls far events, `cg_eventFxDebug 1` prints
+  each hook run with cg.time and distance.
+- Scripts: every `scripts/events/*.fx` (shipped `events.fx` documents the
+  inputs), own buffer outside EffectScripts, no token cache (events are rare).
+  `eventFxReload`, `eventFxList`, `eventFxTest <hook> [dist] [strength]`.
+- Sprites: `ioqlChip` (premultiplied stone chip) and `ioqlArc` (beam glow),
+  generated by code/tools/gen_eventfx_textures.py.
+- Gore (cg_gore): CG_BloodSplatEffectDir sprays along the shot (missile hits
+  use -normal, bullets shooter->hit); EV_PAIN after a rail line passing within
+  40 units or a lightning hit in the last 200 ms adds CG_GoreSplash.
+- Predicted local rails now also get CG_ShockwaveImpact (cg_predict.c).
+- `cg_explosionShake` (0): rockets, grenades and BFG within 384 units shake
+  the view up to that many degrees (cg_shockwave.c, applied in
+  CG_CalcViewValues). Independent of r_shockwave.
+
 ## Current repair status (2026-11-21)
 
 This section supersedes the historical notes below, including the old DLL-size
@@ -386,6 +702,10 @@ Ported functions (all three renderers):
 Implemented:
 
 - `EV_GIB_PLAYER` -> `CG_FX_GibPlayer` when `EffectScripts.gibbed` is non-empty; skips default gibs.
+  Without a `gibbed` script, `cg_gore 1|2` (and `cg_blood 1`) hands the gib to
+  `CG_GoreGibPlayer` (stock Q3 parts plus extras, or a full replacement of electro gibs) (cg_effects.c, C local entities, not .fx): blood spray/mist/drops with marks,
+  tumbling chunks, an eye with its nerve. Assets come from `code/tools/gen_gore_assets.py`.
+  `goretest [cause] [count] [metal] [dist]` spawns it in front of the view (demo or sv_cheats).
 - `EV_THAW_PLAYER` -> `thawed`.
 - `EV_JUMP_PAD` -> `jumpPad`.
 - `EV_PLAYER_TELEPORT_IN/OUT`.

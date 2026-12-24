@@ -895,6 +895,7 @@ static int CG_CalcViewValues(void) {
         CG_FreeCamera();
     }
 
+
     AnglesToAxis(cg.refdefViewAngles, cg.refdef.viewaxis);
 
     if (cg.hyperspace) {
@@ -1111,7 +1112,12 @@ static void CG_AutoAction(void) {
 }
 
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback) {
-    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000);
+    // Replay recent effects in short, quiet steps when seeking.  Level 2
+    // advances the simulation without drawing.
+    float prewarming = demoPlayback ? trap_Cvar_VariableValue("cl_demoPrewarming") : 0.0f;
+
+    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000 || prewarming > 0.0f);
+    cg.prewarmSimulate = prewarming >= 2.0f;
     cg.time = serverTime;
     cg.demoPlayback = demoPlayback;
 
@@ -1180,8 +1186,10 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     if (!cg.hyperspace) {
         CG_AddPacketEntities();
+        CG_SmokeAddInteractions();
         CG_AddMarks();
         CG_AddParticles();
+        CG_AddAmbientParticles();
         CG_AddLocalEntities();
     }
     CG_AddViewWeapon(&cg.predictedPlayerState);
@@ -1234,7 +1242,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     CG_DrawActive(stereoView);
 
-    CG_DrawBotHud();
+    if (!cg.prewarmSimulate) {
+        CG_DrawBotHud();
+    }
 
     CG_DemoCursorFrame();
 

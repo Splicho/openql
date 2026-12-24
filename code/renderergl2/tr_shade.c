@@ -576,6 +576,7 @@ static void ComputeFogColorMask(shaderStage_t* pStage, vec4_t fogColorMask) {
     }
 }
 
+static void RB_SetWetParams(shaderProgram_t* sp, qboolean on);
 static void ForwardDlight(void) {
     int l;
     float radius;
@@ -623,6 +624,9 @@ static void ForwardDlight(void) {
 
         GLSL_BindProgram(sp);
 
+        // FX-42: but its highlight is as sharp as the wet surface it lights
+        RB_SetWetParams(sp, R_WetnessActive() && tess.shader->sort <= SS_OPAQUE &&
+                                !(backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DEPTHHACK)));
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
         GLSL_SetUniformVec3(sp, UNIFORM_LOCALVIEWORIGIN, backEnd.or.viewOrigin);
@@ -862,6 +866,10 @@ static void RB_FogPass(void) {
 static unsigned int RB_CalcShaderVertexAttribs(shaderCommands_t* input) {
     unsigned int vertexAttribs = input->shader->vertexAttribs;
 
+    // the material pass of the screen space reflections needs the normals of every surface
+    if (backEnd.ssrFill)
+        vertexAttribs |= ATTR_NORMAL;
+
     if (glState.vertexAnimation) {
         vertexAttribs |= ATTR_POSITION2;
         if (vertexAttribs & ATTR_NORMAL) {
@@ -871,6 +879,34 @@ static unsigned int RB_CalcShaderVertexAttribs(shaderCommands_t* input) {
     }
 
     return vertexAttribs;
+}
+
+/*
+FX-42: whether the wetness mask (r_wetness, tr_fluid.c) applies to this
+stage: lightall's lit stages of opaque surfaces in the main view, the mask
+being made from the prepass depth of what is opaque.  The view weapon is
+never wet.
+*/
+static qboolean RB_WetStage(const shaderCommands_t* input, const shaderStage_t* pStage) {
+    if (!R_WetnessActive() || backEnd.depthFill || input->shader->sort > SS_OPAQUE)
+        return qfalse;
+    if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DEPTHHACK))
+        return qfalse;
+    return pStage->glslShaderGroup == tr.lightallShader && (pStage->glslShaderIndex & LIGHTDEF_LIGHTTYPE_MASK) != 0;
+}
+
+static void RB_SetWetParams(shaderProgram_t* sp, qboolean on) {
+    vec4_t params;
+
+    if (!r_wetness->integer)
+        return;
+    VectorSet4(params, 0.0f, 0.0f, 0.0f, 0.0f);
+    if (on) {
+        RB_WetnessBind(WET_TMU);
+        params[0] = 1.0f;
+        params[1] = Com_Clamp(0.0f, 2.0f, r_wetnessStrength->value);
+    }
+    GLSL_SetUniformVec4(sp, UNIFORM_WETPARAMS, params);
 }
 
 static void RB_IterateStagesGeneric(shaderCommands_t* input) {
@@ -892,12 +928,23 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
         shaderStage_t* pStage = input->xstages[stage];
         shaderProgram_t* sp;
         vec4_t texMatrix[8];
+        qboolean ssrWorld = qfalse, ssrLit = qfalse;
+        vec4_t ssrParams;
 
         if (!pStage) {
             break;
         }
 
-        if (backEnd.depthFill) {
+        if (backEnd.ssrFill) {
+            // the material pass of the screen space reflections (tr_ssr.c) draws
+            // only what may reflect; it tests against the prepass depth, so
+            // whatever stands in front still hides it
+            ssrWorld = !backEnd.currentEntity || backEnd.currentEntity == &tr.worldEntity;
+            ssrLit = R_SsrStageLit(pStage);
+            if (!R_SsrMaterialParams(input->shader, pStage, ssrWorld, ssrLit, ssrParams))
+                break;
+            sp = RB_SsrMaterialProgram();
+        } else if (backEnd.depthFill) {
             if (pStage->glslShaderGroup == tr.lightallShader) {
                 int index = 0;
 
@@ -963,6 +1010,15 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
 
         GLSL_BindProgram(sp);
 
+        if (!backEnd.depthFill) {
+            if (pStage->glslShaderGroup == tr.lightallShader)
+                RB_SetWetParams(sp, RB_WetStage(input, pStage));
+        } else if (backEnd.ssrFill) {
+            // the material pass reads the same mask: the reflection is as sharp
+            // as lightall makes the surface
+            RB_SetWetParams(sp, R_WetnessActive());
+        }
+
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);
         GLSL_SetUniformVec3(sp, UNIFORM_LOCALVIEWORIGIN, backEnd.or.viewOrigin);
@@ -985,7 +1041,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
             GLSL_SetUniformFloat(sp, UNIFORM_FOGEYET, eyeT);
         }
 
-        GL_State(backEnd.waterMask ? GLS_DEPTHMASK_TRUE : pStage->stateBits);
+        GL_State(backEnd.ssrFill ? 0 : backEnd.waterMask ? GLS_DEPTHMASK_TRUE : pStage->stateBits);
         if ((pStage->stateBits & GLS_ATEST_BITS) == GLS_ATEST_GT_0) {
             GLSL_SetUniformInt(sp, UNIFORM_ALPHATEST, 1);
         } else if ((pStage->stateBits & GLS_ATEST_BITS) == GLS_ATEST_LT_80) {
@@ -1090,7 +1146,35 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
             GLSL_SetUniformVec4(sp, UNIFORM_SPECULARSCALE, specularScale);
         }
 
-        if (backEnd.depthFill) {
+        if (backEnd.ssrFill) {
+            static const mat4_t identity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            vec4_t enableTextures;
+
+            // the world is drawn untransformed, and its matrix is left unset
+            if (ssrWorld)
+                GLSL_SetUniformMat4(sp, UNIFORM_MODELMATRIX, identity);
+
+            if (pStage->bundle[TB_DIFFUSEMAP].image[0])
+                R_BindAnimatedImageToTMU(&pStage->bundle[TB_DIFFUSEMAP], TB_DIFFUSEMAP);
+            else
+                GL_BindToTMU(tr.whiteImage, TB_DIFFUSEMAP);
+
+            VectorSet4(enableTextures, 0.0f, 0.0f, 0.0f, 0.0f);
+            if (ssrParams[2] > 0.5f) {
+                R_BindAnimatedImageToTMU(&pStage->bundle[TB_SPECULARMAP], TB_SPECULARMAP);
+                enableTextures[2] = 1.0f;
+            }
+            // only where lightall adds a cube map reflection itself
+            if (ssrLit && r_cubeMapping->integer && !r_pbr->integer && !(tr.viewParms.flags & VPF_NOCUBEMAPS) && input->cubemapIndex)
+                enableTextures[3] = 1.0f;
+            GLSL_SetUniformVec4(sp, UNIFORM_ENABLETEXTURES, enableTextures);
+
+            GLSL_SetUniformVec4(sp, UNIFORM_EFFECTPARAMS, ssrParams);
+
+            // pass the prepass depth where the single sample raster and the
+            // multisampled one disagree by a fraction of a pixel
+            qglEnable(GL_POLYGON_OFFSET_FILL);
+        } else if (backEnd.depthFill) {
             if (!(pStage->stateBits & GLS_ATEST_BITS))
                 GL_BindToTMU(tr.whiteImage, TB_COLORMAP);
             else if (pStage->bundle[TB_COLORMAP].image[0] != 0)

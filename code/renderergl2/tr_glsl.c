@@ -56,6 +56,8 @@ extern const char* fallbackShader_depthhaze_fp;
 extern const char* fallbackShader_film_fp;
 extern const char* fallbackShader_dof_fp;
 extern const char* fallbackShader_refract_fp;
+extern const char* fallbackShader_ssrgbuffer_vp;
+extern const char* fallbackShader_ssrgbuffer_fp;
 extern const char* fallbackShader_qlpost_vp;
 extern const char* fallbackShader_qlcolorcorrect_fp;
 extern const char* fallbackShader_qlbrightpass_fp;
@@ -175,6 +177,8 @@ static uniformInfo_t uniformsInfo[] =
         {"u_WaterDepthMap", GLSL_INT},
         {"u_EffectRect", GLSL_VEC4},
         {"u_EffectParams", GLSL_VEC4},
+        {"u_WetMap", GLSL_INT},
+        {"u_WetParams", GLSL_VEC4},
 };
 
 typedef enum {
@@ -367,6 +371,9 @@ static void GLSL_GetShaderHeader(GLenum shaderType, const GLchar* extra, char* d
     if (r_pbr->integer)
         Q_strcat(dest, size, "#define USE_PBR\n");
 
+    // FX-42: only built in when r_wetness was on at renderer start
+    if (r_wetness->integer)
+        Q_strcat(dest, size, "#define USE_WETNESS\n");
     if (r_cubeMapping->integer) {
         int cubeMipSize = r_cubemapSize->integer;
         int numRoughnessMips = 0;
@@ -646,6 +653,80 @@ void GLSL_InitUniforms(shaderProgram_t* program) {
 void GLSL_FinishGPUShader(shaderProgram_t* program) {
     GLSL_ShowProgramUniforms(program->program);
     GL_CheckErrors();
+}
+
+/*
+Video capture: byte i of a top-down I420 frame (Y plane, U, V) made from the
+colour corrected frame with swscale's integer bt709 limited range arithmetic
+(VIDEO_K* in tr_local.h); four bytes per output texel, see RB_VideoYuvConvert.
+The texture's row 0 is the bottom row of the image. Needs GLSL 1.30.
+*/
+static const char* videoYuvShaderText =
+    "uniform sampler2D u_TextureMap;\n"
+    "\n"
+    "ivec3 VideoTexel(ivec2 p)\n"
+    "{\n"
+    "	return ivec3(texelFetch(u_TextureMap, p, 0).rgb * 255.0 + 0.5);\n"
+    "}\n"
+    "\n"
+    "int VideoByte(ivec2 size, int i)\n"
+    "{\n"
+    "	int lumaSize = size.x * size.y;\n"
+    "	int cw = size.x / 2;\n"
+    "	int chromaSize = cw * (size.y / 2);\n"
+    "	ivec3 k = VIDEO_KU;\n"
+    "	ivec3 c;\n"
+    "	ivec2 p;\n"
+    "	int row;\n"
+    "\n"
+    "	if (i < lumaSize) {\n"
+    "		row = i / size.x;\n"
+    "		c = VideoTexel(ivec2(i - row * size.x, size.y - 1 - row));\n"
+    "		return ((c.r * VIDEO_KY.r + c.g * VIDEO_KY.g + c.b * VIDEO_KY.b) >> 15) + 16;\n"
+    "	}\n"
+    "	i -= lumaSize;\n"
+    "	if (i >= chromaSize) {\n"
+    "		i -= chromaSize;\n"
+    "		k = VIDEO_KV;\n"
+    "	}\n"
+    "	row = i / cw;\n"
+    "	p = ivec2((i - row * cw) * 2, size.y - 2 - row * 2);\n"
+    "	c = (VideoTexel(p) + VideoTexel(p + ivec2(1, 0)) + VideoTexel(p + ivec2(0, 1)) + VideoTexel(p + ivec2(1, 1))) / 4;\n"
+    "	return (c.r * k.r + c.g * k.g + c.b * k.b + (128 << 15)) >> 15;\n"
+    "}\n"
+    "\n"
+    "void main()\n"
+    "{\n"
+    "	ivec2 size = textureSize(u_TextureMap, 0);\n"
+    "	int i = int(gl_FragCoord.y) * size.x + int(gl_FragCoord.x) * 4;\n"
+    "\n"
+    "	gl_FragColor = vec4(VideoByte(size, i), VideoByte(size, i + 1), VideoByte(size, i + 2), VideoByte(size, i + 3)) / 255.0;\n"
+    "}\n";
+
+/* made on the first video frame captured in I420; qfalse when the GPU cannot run it */
+qboolean GLSL_InitVideoYuvShader(void) {
+    char extradefines[256];
+
+    if (tr.videoYuvShader.program) {
+        return qtrue;
+    }
+    if (qglesMajorVersion >= 1 || glRefConfig.glslMajorVersion < 1 ||
+        (glRefConfig.glslMajorVersion == 1 && glRefConfig.glslMinorVersion < 30)) {
+        return qfalse;
+    }
+
+    Com_sprintf(extradefines, sizeof(extradefines),
+                "#define VIDEO_KY ivec3(%d, %d, %d)\n#define VIDEO_KU ivec3(%d, %d, %d)\n#define VIDEO_KV ivec3(%d, %d, %d)\n",
+                VIDEO_KY_R, VIDEO_KY_G, VIDEO_KY_B, VIDEO_KU_R, VIDEO_KU_G, VIDEO_KU_B, VIDEO_KV_R, VIDEO_KV_G, VIDEO_KV_B);
+    if (!GLSL_InitGPUShader(&tr.videoYuvShader, "videoyuv", ATTR_POSITION | ATTR_TEXCOORD, qtrue, extradefines, qtrue,
+                            fallbackShader_qlpost_vp, videoYuvShaderText)) {
+        return qfalse;
+    }
+    GLSL_InitUniforms(&tr.videoYuvShader);
+    GLSL_SetUniformInt(&tr.videoYuvShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+    GLSL_FinishGPUShader(&tr.videoYuvShader);
+
+    return qtrue;
 }
 
 void GLSL_SetUniformInt(shaderProgram_t* program, int uniformNum, GLint value) {
@@ -1119,6 +1200,7 @@ void GLSL_InitGPUShaders(void) {
 
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+        GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_WETMAP, WET_TMU);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_NORMALMAP, TB_NORMALMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DELUXEMAP, TB_DELUXEMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SPECULARMAP, TB_SPECULARMAP);
@@ -1282,6 +1364,72 @@ void GLSL_InitGPUShaders(void) {
         GLSL_FinishGPUShader(&tr.refractShader);
 
         numEtcShaders++;
+    }
+
+    /*
+    the material pass of the screen space reflections: always built where it
+    can run (three small programs), so r_ssr switches on without a restart
+    */
+    if (R_SsrSupported()) {
+        for (i = 0; i < SSRDEF_COUNT; i++) {
+            attribs = ATTR_POSITION | ATTR_TEXCOORD | ATTR_LIGHTCOORD | ATTR_COLOR | ATTR_NORMAL;
+            extradefines[0] = '\0';
+
+            if (r_cubeMapping->integer && !r_pbr->integer) {
+                Q_strcat(extradefines, 1024, "#define USE_CUBEMAP\n");
+                if (r_cubeMapping->integer == 2)
+                    Q_strcat(extradefines, 1024, "#define USE_BOX_CUBEMAP_PARALLAX\n");
+            }
+
+            switch (r_glossType->integer) {
+                case 0:
+                default:
+                    Q_strcat(extradefines, 1024, "#define GLOSS_IS_GLOSS\n");
+                    break;
+                case 1:
+                    Q_strcat(extradefines, 1024, "#define GLOSS_IS_SMOOTHNESS\n");
+                    break;
+                case 2:
+                    Q_strcat(extradefines, 1024, "#define GLOSS_IS_ROUGHNESS\n");
+                    break;
+                case 3:
+                    Q_strcat(extradefines, 1024, "#define GLOSS_IS_SHININESS\n");
+                    break;
+            }
+
+            if (i == SSRDEF_VERTEX_ANIMATION) {
+                if (!glRefConfig.gpuVertexAnimation)
+                    continue;
+                Q_strcat(extradefines, 1024, "#define USE_VERTEX_ANIMATION\n");
+                attribs |= ATTR_POSITION2 | ATTR_NORMAL2;
+            } else if (i == SSRDEF_BONE_ANIMATION) {
+                if (!glRefConfig.glslMaxAnimatedBones)
+                    continue;
+                Q_strcat(extradefines, 1024, va("#define USE_BONE_ANIMATION\n#define MAX_GLSL_BONES %d\n", glRefConfig.glslMaxAnimatedBones));
+                attribs |= ATTR_BONE_INDEXES | ATTR_BONE_WEIGHTS;
+            }
+
+            if (!GLSL_InitGPUShader(&tr.ssrGbufferShader[i], "ssrgbuffer", attribs, qtrue, extradefines, qtrue, fallbackShader_ssrgbuffer_vp, fallbackShader_ssrgbuffer_fp)) {
+                ri.Error(ERR_FATAL, "Could not load ssrgbuffer shader!");
+            }
+
+            // two render targets: pin the outputs and link again, before the uniforms are looked up
+            if (!R_SsrBindOutputs(tr.ssrGbufferShader[i].program)) {
+                GLSL_DeleteGPUShader(&tr.ssrGbufferShader[i]);
+                break;
+            }
+
+            GLSL_InitUniforms(&tr.ssrGbufferShader[i]);
+
+            GLSL_SetUniformInt(&tr.ssrGbufferShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
+            GLSL_SetUniformInt(&tr.ssrGbufferShader[i], UNIFORM_SPECULARMAP, TB_SPECULARMAP);
+            GLSL_SetUniformInt(&tr.ssrGbufferShader[i], UNIFORM_CUBEMAP, TB_CUBEMAP);
+            GLSL_SetUniformInt(&tr.ssrGbufferShader[i], UNIFORM_WETMAP, WET_TMU);
+
+            GLSL_FinishGPUShader(&tr.ssrGbufferShader[i]);
+
+            numEtcShaders++;
+        }
     }
 
     if (r_colorCorrectActive->integer) {
@@ -1541,10 +1689,13 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.filmShader);
     GLSL_DeleteGPUShader(&tr.dofShader);
     GLSL_DeleteGPUShader(&tr.refractShader);
+    for (i = 0; i < SSRDEF_COUNT; i++)
+        GLSL_DeleteGPUShader(&tr.ssrGbufferShader[i]);
     for (i = 0; i < 4; i++)
         GLSL_DeleteGPUShader(&tr.qlColorCorrectShader[i]);
 
     GLSL_DeleteGPUShader(&tr.qlBrightPassShader);
+    GLSL_DeleteGPUShader(&tr.videoYuvShader);
 
     for (i = 0; i < 2; i++) {
         GLSL_DeleteGPUShader(&tr.qlBlurShader[i]);

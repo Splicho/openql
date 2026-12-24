@@ -142,6 +142,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -172,6 +178,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -233,6 +253,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -263,6 +289,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -329,6 +369,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -359,6 +405,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -407,6 +467,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -437,6 +503,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -485,6 +565,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -515,6 +601,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -563,6 +663,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_fp.glsl ..\
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthblur_vp.glsl ..\..\build\dynamic\renderergl2\depthblur_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_fp.glsl ..\..\build\dynamic\renderergl2\depthhaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\depthhaze_vp.glsl ..\..\build\dynamic\renderergl2\depthhaze_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_composite_fp.glsl ..\..\build\dynamic\renderergl2\smoke_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_fullscreen_vp.glsl ..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_march_fp.glsl ..\..\build\dynamic\renderergl2\smoke_march_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_fp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_particle_vp.glsl ..\..\build\dynamic\renderergl2\smoke_particle_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\smoke_sim_cp.glsl ..\..\build\dynamic\renderergl2\smoke_sim_cp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_fp.glsl ..\..\build\dynamic\renderergl2\dlight_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlight_vp.glsl ..\..\build\dynamic\renderergl2\dlight_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\down4x_fp.glsl ..\..\build\dynamic\renderergl2\down4x_fp.c
@@ -593,6 +699,20 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_common_fp.glsl ..\..\build\dynamic\renderergl2\fluid_common_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_composite_fp.glsl ..\..\build\dynamic\renderergl2\fluid_composite_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_fp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_drop_vp.glsl ..\..\build\dynamic\renderergl2\fluid_drop_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_fp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_mist_vp.glsl ..\..\build\dynamic\renderergl2\fluid_mist_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_smooth_fp.glsl ..\..\build\dynamic\renderergl2\fluid_smooth_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_stain_fp.glsl ..\..\build\dynamic\renderergl2\fluid_stain_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_fp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\fluid_wet_vp.glsl ..\..\build\dynamic\renderergl2\fluid_wet_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_fp.glsl ..\..\build\dynamic\renderergl2\ssr_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssr_vp.glsl ..\..\build\dynamic\renderergl2\ssr_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_fp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssrgbuffer_vp.glsl ..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -637,6 +757,12 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\build\dynamic\renderergl2\depthblur_vp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\depthhaze_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\depthhaze_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_composite_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_fullscreen_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_march_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_particle_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_particle_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\smoke_sim_cp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\dlight_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\dlight_vp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\down4x_fp.c" />
@@ -731,6 +857,7 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\code\renderergl2\tr_cmds.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_curve.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_depthhaze.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_smoke.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_dsa.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_extensions.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_extramath.c" />
@@ -769,6 +896,22 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\code\zlib\inflate.c" />
     <ClCompile Include="..\..\code\zlib\inftrees.c" />
     <ClCompile Include="..\..\code\zlib\zutil.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_common_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_composite_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_drop_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_drop_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_mist_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_mist_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_smooth_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_stain_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_wet_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\fluid_wet_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssr_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssr_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssrgbuffer_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssrgbuffer_vp.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_fluid.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_ssr.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\cgame\tr_types.h" />
