@@ -426,11 +426,29 @@ void Com_StartupVariable(const char* match) {
     }
 }
 
+/* qtrue once Com_AddStartupCommands has queued a command that loads a map
+   (+map, +devmap, ...): a dedicated server then skips serverstartup, which
+   would load another map over the one asked for on the command line */
+static qboolean com_startupMap;
+
+static qboolean Com_IsMapCommand(const char* cmd) {
+    static const char* const mapCommands[] = {"map", "devmap", "spmap", "spdevmap", "startRandomMap"};
+    int i;
+
+    for (i = 0; i < (int)ARRAY_LEN(mapCommands); i++) {
+        if (!Q_stricmp(cmd, mapCommands[i])) {
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
 qboolean Com_AddStartupCommands(void) {
     int i;
     qboolean added;
 
     added = qfalse;
+    com_startupMap = qfalse;
     for (i = 0; i < com_numConsoleLines; i++) {
         if (!com_consoleLines[i] || !com_consoleLines[i][0]) {
             continue;
@@ -441,6 +459,10 @@ qboolean Com_AddStartupCommands(void) {
         }
 
         added = qtrue;
+        Cmd_TokenizeString(com_consoleLines[i]);
+        if (Com_IsMapCommand(Cmd_Argv(0))) {
+            com_startupMap = qtrue;
+        }
         Cbuf_AddText(com_consoleLines[i]);
         Cbuf_AddText("\n");
     }
@@ -2176,7 +2198,12 @@ void Com_Init(char* commandLine) {
     ZMQ_Init();
 
     com_dedicated->modified = qfalse;
-    CL_Init();
+    /* A dedicated server has no client: without CL_Init, cl_running stays 0 and
+       the renderer, sound, input and window never start (CL_StartHunkUsers,
+       CL_Frame, CL_Shutdown and CL_Disconnect all check cl_running). */
+    if (!com_dedicated->integer) {
+        CL_Init();
+    }
 
     com_frameTime = Com_Milliseconds();
 
@@ -2194,7 +2221,11 @@ void Com_Init(char* commandLine) {
     Com_Printf("--- Common Initialization Complete ---\n");
 
     if (com_dedicated->integer) {
-        Cbuf_AddText("vstr serverstartup\n");
+        if (com_startupMap) {
+            Com_Printf("serverstartup skipped: the command line loads a map\n");
+        } else {
+            Cbuf_AddText("vstr serverstartup\n");
+        }
     }
 }
 
@@ -2830,7 +2861,10 @@ void Com_Frame(void) {
         pp.start = ppClock.start = Sys_Microseconds();
     }
 
-    IN_Frame();
+    /* SDL input pumps the window's events; a dedicated server has no window */
+    if (!com_dedicated->integer) {
+        IN_Frame();
+    }
 
     lastTime = com_frameTime;
     com_frameTime = Com_EventLoop();
