@@ -1666,26 +1666,10 @@ void R_SetColorMappings( void ) {
 
 	postGamma = ( r_colorCorrectActive->integer || fboEnabled ) ? qtrue : qfalse;
 
-	tr.overbrightBits = r_overBrightBits->integer;
+	tr.overbrightBits = R_OverbrightBits( r_overBrightBits->integer, postGamma, glConfig.deviceSupportsGamma,
+		glConfig.isFullscreen, glConfig.colorBits );
 
-	if ( !postGamma && ( !glConfig.deviceSupportsGamma || !glConfig.isFullscreen ) ) {
-		tr.overbrightBits = 0;
-	}
-
-	if ( glConfig.colorBits > 16 ) {
-		if ( tr.overbrightBits > 2 ) {
-			tr.overbrightBits = 2;
-		}
-	} else {
-		if ( tr.overbrightBits > 1 ) {
-			tr.overbrightBits = 1;
-		}
-	}
-	if ( tr.overbrightBits < 0 ) {
-		tr.overbrightBits = 0;
-	}
-
-	tr.identityLight = 1.0f / ( 1 << tr.overbrightBits );
+	tr.identityLight = R_OverbrightIdentityLight( tr.overbrightBits );
 	tr.identityLightByte = 255 * tr.identityLight;
 
 	if ( r_intensity->value <= 1.0f ) {
