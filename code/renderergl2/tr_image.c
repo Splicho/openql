@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 #include "tr_local.h"
 #include "../renderercommon/tr_image_blur.h"
+#include "../renderercommon/tr_image_crosshair.h"
 
 #include "tr_dsa.h"
 
@@ -1749,7 +1750,7 @@ image_t* R_CreateImage2(const char* name, byte* pic, int width, int height, GLen
     if (!strncmp(name, "*lightmap", 9)) {
         isLightmap = qtrue;
     }
-    if (!Q_stricmpn(name, "webui/", 6) || !Q_stricmpn(name, "ui/ioql/", 8)) {
+    if ((flags & IMGFLAG_UI) || !Q_stricmpn(name, "webui/", 6) || !Q_stricmpn(name, "ui/ioql/", 8)) {
         flags = (flags & ~IMGFLAG_PICMIP) | IMGFLAG_UI | IMGFLAG_MIPMAP | IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION;
         mipmap = qtrue;
         picmip = qfalse;
@@ -2309,6 +2310,13 @@ image_t* R_FindImageFile(const char* name, imgType_t type, imgFlags_t flags) {
         }
     }
 
+    if (!Q_stricmp(name, CROSSHAIR_DOT_IMAGE)) {
+        pic = R_MakeRoundCrosshair(qfalse, &width, &height);
+        image = R_CreateImage(name, pic, width, height, type, flags, 0);
+        ri.Free(pic);
+        return image;
+    }
+
     blur = strstr(name, "@blur");
     {
         int64_t start = ri.Microseconds();
@@ -2335,6 +2343,13 @@ image_t* R_FindImageFile(const char* name, imgType_t type, imgFlags_t flags) {
     R_PrefetchRecord();
     r_imageCount++;
 
+    if (picFormat == GL_RGBA8 && type == IMGTYPE_COLORALPHA && !picNumMips &&
+        R_IsStockCrosshair11(name, pic, width, height)) {
+        ri.Free(pic);
+        pic = R_MakeRoundCrosshair(qtrue, &width, &height);
+        flags = (flags & ~IMGFLAG_PICMIP) | IMGFLAG_UI;
+    }
+
     checkFlagsTrue = IMGFLAG_PICMIP | IMGFLAG_MIPMAP | IMGFLAG_GENNORMALMAP;
     checkFlagsFalse = IMGFLAG_CUBEMAP;
     if (r_normalMapping->integer && (picFormat == GL_RGBA8) && (type == IMGTYPE_COLORALPHA) &&
@@ -2347,9 +2362,16 @@ image_t* R_FindImageFile(const char* name, imgType_t type, imgFlags_t flags) {
         normalFlags = (flags & ~IMGFLAG_GENNORMALMAP) | IMGFLAG_NOLIGHTSCALE;
 
         COM_StripExtension(name, normalName, MAX_QPATH);
-        Q_strcat(normalName, MAX_QPATH, "_n");
+        Q_strcat(normalName, MAX_QPATH, "_nh");
 
-        normalImage = R_FindImageFile(normalName, IMGTYPE_NORMAL, normalFlags);
+        // A real normal+height map (<name>_nh) wins, as in CollapseStagesToLightall:
+        // load it here so the diffuse is not altered for a generated one.
+        normalImage = R_FindImageFile(normalName, IMGTYPE_NORMALHEIGHT, normalFlags);
+
+        if (normalImage == NULL) {
+            normalName[strlen(normalName) - 1] = '\0';
+            normalImage = R_FindImageFile(normalName, IMGTYPE_NORMAL, normalFlags);
+        }
 
         if (normalImage == NULL) {
             byte* normalPic;
