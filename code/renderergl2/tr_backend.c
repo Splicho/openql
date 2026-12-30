@@ -362,22 +362,34 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs) {
     backEnd.pc.c_surfaces += numDrawSurfs;
 
     for (i = 0, drawSurf = drawSurfs; i < numDrawSurfs; i++, drawSurf++) {
+        float softSize;
+        int beam;
+
         if (drawSurf->sort == oldSort && drawSurf->cubemapIndex == oldCubemapIndex) {
             if (RB_SkipInDepthFill(shader))
                 continue;
 
-            rb_surfaceTable[*drawSurf->surface](drawSurf->surface);
-            continue;
+            // a soft and a hard polygon of one shader do not share a batch,
+            // nor do two light beams (each has its own cone)
+            if (!backEnd.softSprites ||
+                ((RB_SoftSpriteSize(drawSurf, entityNum, shader) > 0.0f) == (tess.softSize > 0.0f) && RB_BeamOfSurface(drawSurf, entityNum, shader) == tess.beam)) {
+                rb_surfaceTable[*drawSurf->surface](drawSurf->surface);
+                continue;
+            }
         }
         oldSort = drawSurf->sort;
         R_DecomposeSort(drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted, &pshadowed);
         cubemapIndex = drawSurf->cubemapIndex;
+        softSize = RB_SoftSpriteSize(drawSurf, entityNum, shader);
+        beam = RB_BeamOfSurface(drawSurf, entityNum, shader);
 
-        if (shader != NULL && (shader != oldShader || fogNum != oldFogNum || dlighted != oldDlighted || pshadowed != oldPshadowed || cubemapIndex != oldCubemapIndex || (entityNum != oldEntityNum && !shader->entityMergable))) {
+        if (shader != NULL && (shader != oldShader || fogNum != oldFogNum || dlighted != oldDlighted || pshadowed != oldPshadowed || cubemapIndex != oldCubemapIndex || (entityNum != oldEntityNum && !shader->entityMergable) || (softSize > 0.0f) != (tess.softSize > 0.0f) || beam != tess.beam)) {
             if (oldShader != NULL) {
                 RB_EndSurface();
             }
             RB_BeginSurface(shader, fogNum, cubemapIndex);
+            tess.softSize = softSize;
+            tess.beam = beam;
             backEnd.pc.c_surfBatches++;
             oldShader = shader;
             oldFogNum = fogNum;
@@ -949,16 +961,39 @@ const void* RB_DrawSurfs(const void* data) {
         // missile smoke and liquid gore go over the opaque world and under
         // what is blended, the blood first so the smoke covers it
         int opaque = RB_SmokeOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
+        int beams = RB_BeamsOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
 
         if (opaque < 0)
             opaque = RB_FluidOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
-        if (opaque < 0) {
+        if (opaque < 0)
+            opaque = RB_SoftSpritesOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
+        if (beams >= 0 && (opaque < 0 || beams < opaque)) {
+            // the light beams of the map sort before the blended surfaces:
+            // the depth their soft fade reads is copied before them
+            int end = opaque < 0 ? cmd->numDrawSurfs : opaque;
+
+            RB_RenderDrawSurfList(cmd->drawSurfs, beams);
+            RB_SoftSpritesMidScene(cmd->drawSurfs + beams, cmd->numDrawSurfs - beams);
+            RB_RenderDrawSurfList(cmd->drawSurfs + beams, end - beams);
+            // the fluid and smoke passes still go between the opaque and
+            // the blended surfaces
+            if (opaque >= 0) {
+                RB_FluidMidScene();
+                RB_SmokeMidScene();
+            }
+            if (end < cmd->numDrawSurfs) {
+                RB_RenderDrawSurfList(cmd->drawSurfs + end, cmd->numDrawSurfs - end);
+            }
+            RB_SoftSpritesEndView();
+        } else if (opaque < 0) {
             RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
         } else {
             RB_RenderDrawSurfList(cmd->drawSurfs, opaque);
             RB_FluidMidScene();
             RB_SmokeMidScene();
+            RB_SoftSpritesMidScene(cmd->drawSurfs + opaque, cmd->numDrawSurfs - opaque);
             RB_RenderDrawSurfList(cmd->drawSurfs + opaque, cmd->numDrawSurfs - opaque);
+            RB_SoftSpritesEndView();
         }
 
         RB_WaterMask(cmd->drawSurfs, cmd->numDrawSurfs);
@@ -1287,6 +1322,11 @@ const void* RB_PostProcess(const void* data) {
     // Smoke over lava sits in the air like the sun shafts, under the haze.
     RB_LavaSmoke(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
+
+    // Lens flares and lens dirt: light scattered inside the camera, added to
+    // the resolved scene (after the TAA history is kept) before the exposure
+    // and tone mapping.
+    RB_LensFlare(srcFbo, srcBox);
 
     if (srcFbo) {
         if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer)) {

@@ -1466,12 +1466,15 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_shade_calc.o \
   $(B)/renderergl2/tr_shader.o \
   $(B)/renderergl2/tr_shadows.o \
+  $(B)/renderergl2/tr_softsprites.o \
+  $(B)/renderergl2/tr_beams.o \
   $(B)/renderergl2/tr_smoke.o \
   $(B)/renderergl2/tr_fluid.o \
   $(B)/renderergl2/tr_sky.o \
   $(B)/renderergl2/tr_ssr.o \
   $(B)/renderergl2/tr_ao.o \
   $(B)/renderergl2/tr_sunshafts.o \
+  $(B)/renderergl2/tr_lensflare.o \
   $(B)/renderergl2/tr_surface.o \
   $(B)/renderergl2/tr_vbo.o \
   $(B)/renderergl2/tr_world.o \
@@ -1537,6 +1540,8 @@ Q3R2STRINGOBJ = \
   $(B)/renderergl2/glsl/sunshafts_march_fp.o \
   $(B)/renderergl2/glsl/sunshafts_post_fp.o \
   $(B)/renderergl2/glsl/sunshafts_vp.o \
+  $(B)/renderergl2/glsl/lensflare_fp.o \
+  $(B)/renderergl2/glsl/lensflare_vp.o \
   $(B)/renderergl2/glsl/ssao_vp.o \
   $(B)/renderergl2/glsl/texturecolor_fp.o \
   $(B)/renderergl2/glsl/texturecolor_vp.o \
@@ -1996,6 +2001,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_lampinsects.o \
   $(B)/$(BASEGAME)/cgame/cg_smoke.o \
   $(B)/$(BASEGAME)/cgame/cg_ambient.o \
   $(B)/$(BASEGAME)/cgame/cg_lavafx.o \

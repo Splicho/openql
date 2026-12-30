@@ -255,7 +255,7 @@ void R_SunShaftsInit(void) {
                            "0 off, 1 ray marched through the sun shadow maps when r_sunShadows draws them, else screen space,\n"
                            "2 always the screen space version (sky blurred towards the sun).");
 
-    r_sunShaftsStrength = ri.Cvar_Get("r_sunShaftsStrength", "1", CVAR_ARCHIVE);
+    r_sunShaftsStrength = ri.Cvar_Get("r_sunShaftsStrength", "0.28", CVAR_ARCHIVE);
     ri.Cvar_SetDescription(r_sunShaftsStrength, "Brightness of the sun shafts, 0 to 4.");
 
     r_sunShaftsQuality = ri.Cvar_Get("r_sunShaftsQuality", "1", CVAR_ARCHIVE);
@@ -274,7 +274,7 @@ void R_SunShaftsInit(void) {
     r_sunShaftsDrift = ri.Cvar_Get("r_sunShaftsDrift", "0.6", CVAR_ARCHIVE);
     ri.Cvar_SetDescription(r_sunShaftsDrift, "How much slowly drifting clumps of haze break up the beams, 0 to 1. 0 is still air.");
 
-    r_sunShaftsFog = ri.Cvar_Get("r_sunShaftsFog", "1", CVAR_ARCHIVE);
+    r_sunShaftsFog = ri.Cvar_Get("r_sunShaftsFog", "0.35", CVAR_ARCHIVE);
     ri.Cvar_SetDescription(r_sunShaftsFog,
                            "How much thicker the haze of the ray marched sun shafts is inside the map's fog volumes, 0 to 4.\n"
                            "0 treats them like open air.");
