@@ -538,6 +538,7 @@ vmCvar_t cg_teammatePOIs;
 vmCvar_t cg_teammatePOIsMaxWidth;
 vmCvar_t cg_teammatePOIsMinWidth;
 
+vmCvar_t cg_smoke_SG;
 vmCvar_t cg_smoke;
 vmCvar_t cg_shotSmoke;
 vmCvar_t cg_smokeRadius_dust;
@@ -1021,6 +1022,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_teammatePOIsMaxWidth, "cg_teammatePOIsMaxWidth", "24.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "16.0", "32.0"},
     {&cg_teammatePOIsMinWidth, "cg_teammatePOIsMinWidth", "4.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "2.0", "16.0"},
 
+    {&cg_smoke_SG, "cg_smoke_SG", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_smoke, "cg_smoke", "0", CVAR_ARCHIVE, "0", "2"},
     // Shot trails use cg_smoke modes 1 and 2.
     {&cg_shotSmoke, "cg_shotSmoke", "0", CVAR_ARCHIVE, "0", "2"},

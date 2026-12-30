@@ -1966,6 +1966,7 @@ extern vmCvar_t cg_demoName;
 extern vmCvar_t cg_rocketStyle;
 
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
+extern vmCvar_t cg_smoke_SG;
 extern vmCvar_t cg_smoke;
 extern vmCvar_t cg_shotSmoke;
 extern vmCvar_t cg_specFov;
