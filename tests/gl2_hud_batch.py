@@ -3,7 +3,6 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -35,10 +34,6 @@ void GLimp_LogComment(char *msg) {}
 void RB_CheckOverflow(int v, int i) { abort(); }
 void RB_ShadowTessEnd(void) { abort(); }
 void VaoCache_Commit(void) { abort(); }
-void RB_EdgeChipReset(void) {}
-qboolean RB_EdgeChipPending(void) { return qfalse; }
-int RB_EdgeChipPendingIndexes(void) { return 0; }
-int RB_EdgeChipPendingVerts(void) { return 0; }
 static void DrawTris(shaderCommands_t *input) { abort(); }
 static void DrawNormals(shaderCommands_t *input) { abort(); }
 void R_DrawElements(int count, int first) {}
@@ -93,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='gl2-hud-') as tmp:
         args = ['cl', '/nologo', f'/I{gl2}', f'/I{sdl}', str(src), f'/Fe:{exe}']
     else:
         args = ['cc', f'-I{gl2}', f'-I{sdl}', str(src), '-o', str(exe)]
-        if sys.platform.startswith('linux'):
+        if os.name != 'nt':
             args.append('-DARCH_STRING="test"')
     subprocess.run(args, cwd=tmp, check=True)
     subprocess.run([str(exe)], cwd=tmp, check=True)
