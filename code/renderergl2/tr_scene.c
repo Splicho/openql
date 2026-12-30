@@ -52,6 +52,8 @@ void R_InitNextFrame(void) {
 }
 
 void RE_ClearScene(void) {
+    R_ClearShockwaves();
+    R_ClearHeatVolumes();
     r_firstSceneDlight = r_numdlights;
     r_firstSceneEntity = r_numentities;
     r_firstScenePoly = r_numpolys;
@@ -143,6 +145,18 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
     }
     if (ent->reType == RT_SMOKE) {
         R_SmokeAddEvent(ent);
+        return;
+    }
+    if (ent->reType == RT_SHOCKWAVE && ent->frame == 2) {
+        R_AddHeatVolume(ent);
+        return;
+    }
+    if (ent->reType == RT_SHOCKWAVE) {
+        R_AddShockwave(ent);
+        return;
+    }
+    if (ent->reType == RT_FLUID) {
+        R_FluidAddEntity(ent);
         return;
     }
     if (r_numentities >= MAX_REFENTITIES) {
@@ -311,6 +325,9 @@ void RE_BeginScene(const refdef_t* fd) {
     tr.refdef.numPolys = r_numpolys - r_firstScenePoly;
     tr.refdef.polys = &backEndData->polys[r_firstScenePoly];
 
+    R_TakeShockwaves(&tr.refdef);
+    R_TakeHeatVolumes(&tr.refdef);
+
     tr.refdef.num_pshadows = 0;
     tr.refdef.pshadows = &backEndData->pshadows[0];
 
@@ -355,6 +372,7 @@ void RE_RenderScene(const refdef_t* fd) {
     // Rebuild simulation state without rendering before the seek target.
     if ((fd->rdflags & (RDF_SIMULATE | RDF_NOWORLDMODEL)) == RDF_SIMULATE) {
         R_SmokeBeginScene(&tr.refdef);
+        R_FluidBeginScene(&tr.refdef);
         R_AddSmokeSimulateCmd();
         tr.frameSimulated = qtrue;
         RE_EndScene();
@@ -365,6 +383,7 @@ void RE_RenderScene(const refdef_t* fd) {
 
     if (!(fd->rdflags & RDF_NOWORLDMODEL)) {
         R_SmokeBeginScene(&tr.refdef);
+        R_FluidBeginScene(&tr.refdef);
     }
 
     if (!(fd->rdflags & RDF_NOWORLDMODEL) && tr.refdef.num_dlights && r_dlightMode->integer >= 2) {
