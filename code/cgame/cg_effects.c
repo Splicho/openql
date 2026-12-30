@@ -812,13 +812,26 @@ void CG_Bleed(vec3_t origin, int entityNum) {
     }
 }
 
-static void CG_GoreHitSplash(const vec3_t origin, int entityNum);
+static void CG_GoreHitSplash(const vec3_t origin, const vec3_t dir, int entityNum);
 
 void CG_BloodSplatEffect(vec3_t origin, int entityNum) {
+    CG_BloodSplatEffectDir(origin, NULL, entityNum);
+}
+
+/* dir: where the shot was going, so the splash sprays out of the far side;
+   NULL sprays upwards. */
+void CG_BloodSplatEffectDir(vec3_t origin, const vec3_t dir, int entityNum) {
     if (CG_GoreActive()) {
-        CG_GoreHitSplash(origin, entityNum);
+        CG_GoreHitSplash(origin, dir, entityNum);
     }
     CG_Bleed(origin, entityNum);
+}
+
+/* Only the gore splash, for hits that have no stock blood (rail, lightning). */
+void CG_GoreSplash(const vec3_t origin, const vec3_t dir, int entityNum) {
+    if (CG_GoreActive()) {
+        CG_GoreHitSplash(origin, dir, entityNum);
+    }
 }
 
 void CG_SpawnParticleEffect(vec3_t origin, vec3_t vel, float size, float r, float g, float b, float a,
@@ -1380,6 +1393,13 @@ void CG_GoreFluidMark(const vec3_t origin, const vec3_t normal, float radius, in
     CG_GoreMark(origin, normal, radius, kind);
 }
 
+/* The same with a light already known (a drop's trail: no sample a mark). */
+void CG_GoreFluidMarkLit(const vec3_t origin, const vec3_t normal, float radius, int kind, float light) {
+    if (goreMedia.marks[0]) {
+        CG_GoreStainMark(goreMedia.marks[rand() & 1], origin, normal, radius, light, kind);
+    }
+}
+
 /* kind: GORE_STAIN_DROP, _CHUNK or _POOL; how it stains, runs and drips is in cg_gorestain.c */
 static void CG_GoreMark(const vec3_t origin, const vec3_t normal, float radius, int kind) {
     vec3_t point;
@@ -1589,30 +1609,134 @@ static void CG_GoreChunkTrail(localEntity_t* le) {
     }
 }
 
-/* FX-17: a soft contact shadow under a chunk, fainter and wider with height. */
+/*
+FX-17: a soft contact shadow under a chunk, fainter and wider with height.
+None out of view. A chunk that lies still keeps its shadow: the trace and the
+mark's polygons are made once (in a slot picked by the chunk's place in the
+local entity pool, checked against the chunk and where it lies) and only the
+fade changes the colour after that.
+*/
+#define GORE_SHADOW_CACHE 256  // a power of two
+#define GORE_SHADOW_POLYS 8
+#define GORE_SHADOW_VERTS 64
+
+typedef struct {
+    const localEntity_t* le;
+    int startTime;
+    vec3_t base;
+    float strength;   // the shadow's colour before the fade; 0: none
+    int numPolys, numVerts[GORE_SHADOW_POLYS];
+    polyVert_t verts[GORE_SHADOW_VERTS];
+} goreShadow_t;
+
+static goreShadow_t goreShadows[GORE_SHADOW_CACHE];
+
+/* The mark CG_ImpactMark makes for a shadow (orientation 0), kept in `sh`. */
+static void CG_GoreShadowPolys(goreShadow_t* sh, const vec3_t origin, const vec3_t dir, float radius) {
+    vec3_t axis[3], points[4], projection, markPoints[GORE_SHADOW_VERTS];
+    markFragment_t frags[GORE_SHADOW_POLYS], *mf;
+    float texCoordScale = 0.5f / radius;
+    int i, j, n, total = 0;
+
+    VectorNormalize2(dir, axis[0]);
+    PerpendicularVector(axis[1], axis[0]);
+    RotatePointAroundVector(axis[2], axis[0], axis[1], 0.0f);
+    CrossProduct(axis[0], axis[2], axis[1]);
+    for (i = 0; i < 3; i++) {
+        points[0][i] = origin[i] - radius * axis[1][i] - radius * axis[2][i];
+        points[1][i] = origin[i] + radius * axis[1][i] - radius * axis[2][i];
+        points[2][i] = origin[i] + radius * axis[1][i] + radius * axis[2][i];
+        points[3][i] = origin[i] - radius * axis[1][i] + radius * axis[2][i];
+    }
+    VectorScale(dir, -20.0f, projection);
+    n = trap_CM_MarkFragments(4, (void*)points, projection, GORE_SHADOW_VERTS, markPoints[0], GORE_SHADOW_POLYS, frags);
+
+    sh->numPolys = 0;
+    for (i = 0, mf = frags; i < n; i++, mf++) {
+        int count = mf->numPoints > MAX_VERTS_ON_POLY ? MAX_VERTS_ON_POLY : mf->numPoints;
+
+        if (total + count > GORE_SHADOW_VERTS) {
+            break;
+        }
+        for (j = 0; j < count; j++) {
+            polyVert_t* v = &sh->verts[total + j];
+            vec3_t delta;
+
+            VectorCopy(markPoints[mf->firstPoint + j], v->xyz);
+            VectorSubtract(v->xyz, origin, delta);
+            v->st[0] = 0.5f + DotProduct(delta, axis[1]) * texCoordScale;
+            v->st[1] = 0.5f + DotProduct(delta, axis[2]) * texCoordScale;
+        }
+        sh->numVerts[sh->numPolys++] = count;
+        total += count;
+    }
+}
+
 static void CG_GoreChunkShadow(const localEntity_t* le) {
-    vec3_t end;
+    goreShadow_t* sh = NULL;
+    vec3_t end, center;
     trace_t tr;
     float a;
+    int i, j, total;
+    qboolean still = (qboolean)(le->pos.trType == TR_STATIONARY && !(le->leFlags & LEF_GORE_ROLL));
+    static goreShadow_t moving;
+    byte c;
 
     if (!cgs.media.shadowMarkShader) {
         return;
     }
-    VectorCopy(le->refEntity.origin, end);
-    end[2] -= 96.0f;
-    CG_Trace(&tr, le->refEntity.origin, NULL, NULL, end, -1, CONTENTS_SOLID);
-    if (tr.fraction == 1.0f || tr.startsolid || tr.plane.normal[2] < 0.5f) {
+    // the shadow is within 96 units under the chunk, at most 12.2 radii wide
+    VectorCopy(le->refEntity.origin, center);
+    center[2] -= 48.0f;
+    if (!CG_SphereInView(center, 48.0f + le->radius * 12.2f)) {
         return;
     }
-    a = 0.55f * (float)pow(1.0f - tr.fraction, 1.5f);
+
+    if (still) {
+        // local entities are one array: neighbours get neighbouring slots
+        sh = &goreShadows[((size_t)le / sizeof(*le)) & (GORE_SHADOW_CACHE - 1)];
+        if (sh->le != le || sh->startTime != le->startTime || !VectorCompare(sh->base, le->pos.trBase)) {
+            sh->le = NULL;
+        }
+    } else {
+        sh = &moving;
+        sh->le = NULL;
+    }
+
+    if (!sh->le) {
+        sh->le = le;
+        sh->startTime = le->startTime;
+        VectorCopy(le->pos.trBase, sh->base);
+        sh->strength = 0.0f;
+        sh->numPolys = 0;
+        VectorCopy(le->refEntity.origin, end);
+        end[2] -= 96.0f;
+        CG_Trace(&tr, le->refEntity.origin, NULL, NULL, end, -1, CONTENTS_SOLID);
+        if (tr.fraction < 1.0f && !tr.startsolid && tr.plane.normal[2] >= 0.5f) {
+            sh->strength = 0.55f * (float)pow(1.0f - tr.fraction, 1.5f);
+            if (sh->strength >= 0.02f) {
+                CG_GoreShadowPolys(sh, tr.endpos, tr.plane.normal, le->radius * (4.5f + tr.fraction * 96.0f * 0.08f));
+            }
+        }
+    }
+
+    a = sh->strength;
     if (le->endTime - cg.time < GORE_FADE_TIME) {
         a *= (float)(le->endTime - cg.time) / GORE_FADE_TIME;
     }
     if (a < 0.02f) {
         return;
     }
-    CG_ImpactMark(cgs.media.shadowMarkShader, tr.endpos, tr.plane.normal, 0.0f, a, a, a, 1.0f, qfalse,
-                  le->radius * (4.5f + tr.fraction * 96.0f * 0.08f), qtrue);
+    c = (byte)(a * 255);
+    for (i = total = 0; i < sh->numPolys; total += sh->numVerts[i++]) {
+        for (j = 0; j < sh->numVerts[i]; j++) {
+            polyVert_t* v = &sh->verts[total + j];
+
+            v->modulate[0] = v->modulate[1] = v->modulate[2] = c;
+            v->modulate[3] = 255;
+        }
+        trap_R_AddPolyToScene(cgs.media.shadowMarkShader, sh->numVerts[i], &sh->verts[total]);
+    }
 }
 
 /*
@@ -2239,10 +2363,11 @@ void CG_GoreSpray_f(void) {
 }
 
 /* Small splash on a non-lethal hit (missiles, bullets, pellets). */
-static void CG_GoreHitSplash(const vec3_t origin, int entityNum) {
+static void CG_GoreHitSplash(const vec3_t origin, const vec3_t dir, int entityNum) {
     static int lastTime[MAX_GENTITIES];
     static int countThisFrame[MAX_GENTITIES];
-    vec3_t vel, up;
+    vec3_t vel, up, aim;
+    float speed, cone;
     float light, level;
     int i, n;
 
@@ -2260,10 +2385,21 @@ static void CG_GoreHitSplash(const vec3_t origin, int entityNum) {
     level = CG_GoreLevelScale();
     light = CG_GoreLight(origin);
     VectorSet(up, 0, 0, 1);
+    // Along the shot with a little lift, tighter than the plain upward puff.
+    VectorCopy(up, aim);
+    speed = 160.0f;
+    cone = 1.2f;
+    if (dir && (dir[0] != 0 || dir[1] != 0 || dir[2] != 0)) {
+        VectorNormalize2(dir, aim);
+        VectorMA(aim, 0.35f, up, aim);
+        VectorNormalize(aim);
+        speed = 200.0f;
+        cone = 0.7f;
+    }
 
     n = (int)(8 * level) + 1;
     for (i = 0; i < n; i++) {
-        CG_GoreConeVelocity(up, 160.0f, 1.2f, vel);
+        CG_GoreConeVelocity(aim, speed, cone, vel);
         CG_GoreBlood(origin, vel, 1.5f + random() * 1.5f, 700 + (rand() & 511), 1.0f, light, qfalse,
                      (qboolean)(random() < 0.3f), cg.time);
     }

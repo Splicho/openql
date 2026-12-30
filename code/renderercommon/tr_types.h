@@ -22,6 +22,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifndef __TR_TYPES_H
 #define __TR_TYPES_H
 
+#define CROSSHAIR_DOT_IMAGE "ui/ioql/crosshair-dot"
+
 #define MAX_DLIGHTS 32
 
 #define REFENTITYNUM_BITS 14
@@ -98,6 +100,30 @@ typedef enum {
     RT_BEAM_Q3MME,
     RT_RAIL_RINGS_Q3MME,
 
+    // Missile smoke event for cg_smoke 1 and 2, consumed by renderergl2 (only
+    // sent when r_smokeCaps says the renderer takes it).  origin: puff
+    // position, oldorigin: missile velocity, radius: trail radius, frame:
+    // game time of the puff in ms, oldframe: lifetime in ms, skinNum: trail
+    // id (entity number), hModel: 1 rocket, 2 grenade.
+    // With cg_smoke 2 it also tells the volume what moves through it
+    // (frame: game time, skinNum: id): hModel 3 a player (origin,
+    // oldorigin: velocity, axis[0]/axis[1]: box), 4 a missile (origin,
+    // oldorigin: velocity, radius, oldframe: weapon), 5 an explosion
+    // (origin, radius, oldframe: weapon), 6 a rail shot (origin to
+    // oldorigin, radius).
+    RT_SMOKE,
+
+    // Not drawn: tells renderers with a screen space distortion pass that a
+    // shock wave is at origin.  radius is the ring radius now, width its
+    // thickness, both in world units; shaderTexCoord[0] is the strength,
+    // 0 to 1, already faded; frame is 0 for a ring, 1 for a heat shimmer.
+    // Frame 2 is a box of hot air over lava instead: origin its mins (z the
+    // lava surface), oldorigin its maxs (z as high as the heat reaches),
+    // shaderTexCoord[0] the shimmer strength and [1] the smoke density,
+    // shaderRGBA the lava's light on the smoke, radius the soft edge.
+    // Renderers without that pass ignore it.
+    RT_SHOCKWAVE,
+
     // Liquid gore for the screen space fluid pass of renderergl2 (only sent
     // when r_fluidCaps is set; other renderers never see it).  frame is the
     // kind, FLUID_*.  Drops and lumps: origin, radius, oldorigin: velocity
@@ -122,19 +148,6 @@ typedef enum {
     // patch left by a water splash, for this scene only: origin, axis[0]
     // the surface normal, radius, shaderRGBA[3] how wet, skinNum a seed.
     RT_FLUID,
-
-    // Missile smoke event for cg_smoke 1 and 2, consumed by renderergl2 (only
-    // sent when r_smokeCaps says the renderer takes it).  origin: puff
-    // position, oldorigin: missile velocity, radius: trail radius, frame:
-    // game time of the puff in ms, oldframe: lifetime in ms, skinNum: trail
-    // id (entity number), hModel: 1 rocket, 2 grenade.
-    // With cg_smoke 2 it also tells the volume what moves through it
-    // (frame: game time, skinNum: id): hModel 3 a player (origin,
-    // oldorigin: velocity, axis[0]/axis[1]: box), 4 a missile (origin,
-    // oldorigin: velocity, radius, oldframe: weapon), 5 an explosion
-    // (origin, radius, oldframe: weapon), 6 a rail shot (origin to
-    // oldorigin, radius).
-    RT_SMOKE,
 
     RT_MAX_REF_ENTITY_TYPE
 } refEntityType_t;

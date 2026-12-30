@@ -58,6 +58,9 @@ extern const char* fallbackShader_dof_fp;
 extern const char* fallbackShader_refract_fp;
 extern const char* fallbackShader_ssrgbuffer_vp;
 extern const char* fallbackShader_ssrgbuffer_fp;
+extern const char* fallbackShader_shockwave_fp;
+extern const char* fallbackShader_heathaze_fp;
+extern const char* fallbackShader_lavasmoke_fp;
 extern const char* fallbackShader_qlpost_vp;
 extern const char* fallbackShader_qlcolorcorrect_fp;
 extern const char* fallbackShader_qlbrightpass_fp;
@@ -173,10 +176,16 @@ static uniformInfo_t uniformsInfo[] =
 
         {"u_FilmGrade", GLSL_VEC4},
         {"u_FilmLens", GLSL_VEC4},
+        {"u_FilmLut", GLSL_VEC4},
+        {"u_FilmDisplay", GLSL_VEC4},
+        {"u_LutMap", GLSL_INT},
 
         {"u_WaterDepthMap", GLSL_INT},
         {"u_EffectRect", GLSL_VEC4},
         {"u_EffectParams", GLSL_VEC4},
+
+        {"u_AoMap", GLSL_INT},
+        {"u_AoParams", GLSL_VEC4},
         {"u_WetMap", GLSL_INT},
         {"u_WetParams", GLSL_VEC4},
 };
@@ -371,9 +380,13 @@ static void GLSL_GetShaderHeader(GLenum shaderType, const GLchar* extra, char* d
     if (r_pbr->integer)
         Q_strcat(dest, size, "#define USE_PBR\n");
 
+    if (r_ao->integer)
+        Q_strcat(dest, size, "#define USE_AO\n");
+
     // FX-42: only built in when r_wetness was on at renderer start
     if (r_wetness->integer)
         Q_strcat(dest, size, "#define USE_WETNESS\n");
+
     if (r_cubeMapping->integer) {
         int cubeMipSize = r_cubemapSize->integer;
         int numRoughnessMips = 0;
@@ -991,6 +1004,7 @@ void GLSL_InitGPUShaders(void) {
 
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+        GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_AOMAP, AO_TMU);
 
         GLSL_FinishGPUShader(&tr.genericShader[i]);
 
@@ -1130,6 +1144,9 @@ void GLSL_InitGPUShaders(void) {
                         Q_strcat(extradefines, 1024, "#define USE_PARALLAXMAP_SHADOWS\n");
 
                     Q_strcat(extradefines, 1024, va("#define r_parallaxMapOffset %f\n", r_parallaxMapOffset->value));
+
+                    if (r_parallaxGrazing->value > 0.0f)
+                        Q_strcat(extradefines, 1024, va("#define r_parallaxGrazing %f\n", r_parallaxGrazing->value));
                 }
             }
 
@@ -1200,6 +1217,7 @@ void GLSL_InitGPUShaders(void) {
 
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+        GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_AOMAP, AO_TMU);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_WETMAP, WET_TMU);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_NORMALMAP, TB_NORMALMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DELUXEMAP, TB_DELUXEMAP);
@@ -1321,6 +1339,7 @@ void GLSL_InitGPUShaders(void) {
         GLSL_InitUniforms(&tr.filmShader);
 
         GLSL_SetUniformInt(&tr.filmShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+        GLSL_SetUniformInt(&tr.filmShader, UNIFORM_LUTMAP, TB_LEVELSMAP);
 
         GLSL_FinishGPUShader(&tr.filmShader);
 
@@ -1430,6 +1449,63 @@ void GLSL_InitGPUShaders(void) {
 
             numEtcShaders++;
         }
+    }
+
+    /* shock waves: optional in the same way */
+    if (r_shockwave->integer) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.shockwaveShader, "shockwave", attribs, qtrue, extradefines, qtrue, fallbackShader_qlpost_vp, fallbackShader_shockwave_fp)) {
+            ri.Error(ERR_FATAL, "Could not load shockwave shader!");
+        }
+
+        GLSL_InitUniforms(&tr.shockwaveShader);
+
+        GLSL_SetUniformInt(&tr.shockwaveShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+        GLSL_SetUniformInt(&tr.shockwaveShader, UNIFORM_SCREENDEPTHMAP, TB_LIGHTMAP);
+
+        GLSL_FinishGPUShader(&tr.shockwaveShader);
+
+        numEtcShaders++;
+    }
+
+    /* heat haze over lava: optional in the same way */
+    if (r_heatHaze->integer) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.heatHazeShader, "heathaze", attribs, qtrue, extradefines, qtrue, fallbackShader_qlpost_vp, fallbackShader_heathaze_fp)) {
+            ri.Error(ERR_FATAL, "Could not load heathaze shader!");
+        }
+
+        GLSL_InitUniforms(&tr.heatHazeShader);
+
+        GLSL_SetUniformInt(&tr.heatHazeShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+        GLSL_SetUniformInt(&tr.heatHazeShader, UNIFORM_SCREENDEPTHMAP, TB_LIGHTMAP);
+
+        GLSL_FinishGPUShader(&tr.heatHazeShader);
+
+        numEtcShaders++;
+    }
+
+    /* smoke over lava: the game asks for it (cg_lavaSmoke), so always ready;
+       it only needs the scene depth */
+    if (glRefConfig.framebufferObject) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.lavaSmokeShader, "lavasmoke", attribs, qtrue, extradefines, qtrue, fallbackShader_qlpost_vp, fallbackShader_lavasmoke_fp)) {
+            ri.Error(ERR_FATAL, "Could not load lavasmoke shader!");
+        }
+
+        GLSL_InitUniforms(&tr.lavaSmokeShader);
+
+        GLSL_SetUniformInt(&tr.lavaSmokeShader, UNIFORM_SCREENDEPTHMAP, TB_COLORMAP);
+
+        GLSL_FinishGPUShader(&tr.lavaSmokeShader);
+
+        numEtcShaders++;
     }
 
     if (r_colorCorrectActive->integer) {
@@ -1689,6 +1765,9 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.filmShader);
     GLSL_DeleteGPUShader(&tr.dofShader);
     GLSL_DeleteGPUShader(&tr.refractShader);
+    GLSL_DeleteGPUShader(&tr.shockwaveShader);
+    GLSL_DeleteGPUShader(&tr.heatHazeShader);
+    GLSL_DeleteGPUShader(&tr.lavaSmokeShader);
     for (i = 0; i < SSRDEF_COUNT; i++)
         GLSL_DeleteGPUShader(&tr.ssrGbufferShader[i]);
     for (i = 0; i < 4; i++)

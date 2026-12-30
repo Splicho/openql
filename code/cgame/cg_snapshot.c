@@ -217,6 +217,8 @@ static void CG_TransitionSnapshot(void) {
         CG_ReloadOtherClients();
         CG_LoadDeferredPlayers();
     }
+
+    CG_DemoLogSnapshot();
 }
 
 static void CG_SetNextSnap(snapshot_t* snap) {
@@ -282,6 +284,7 @@ static snapshot_t* CG_ReadNextSnapshot(void) {
         }
 
         if (r) {
+            CG_PPSnapshot(dest);
             CG_AddLagometerSnapshotInfo(dest);
             return dest;
         }

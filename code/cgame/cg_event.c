@@ -240,6 +240,21 @@ static void CG_Obituary(entityState_t* ent) {
         cg.killerName[0] = 0;
     }
 
+    /* Tooling: one line per kill, to find action in demos from a script. */
+    if (cg.demoPlayback && (int)trap_Cvar_VariableValue("cg_demoKillLog")) {
+        centity_t* t = &cg_entities[target];
+        centity_t* a = (attacker >= 0 && attacker < MAX_CLIENTS) ? &cg_entities[attacker] : t;
+        int air = target == cg.snap->ps.clientNum ? cg.snap->ps.groundEntityNum == ENTITYNUM_NONE
+                                                  : t->currentState.groundEntityNum == ENTITYNUM_NONE;
+
+        CG_Printf("KILLLOG pos=%d target=%d attacker=%d mod=%d air=%d pov=%d tpos=%.0f,%.0f,%.0f apos=%.0f,%.0f,%.0f "
+                  "vpos=%.0f,%.0f,%.0f vyaw=%.0f\n",
+                  (int)trap_Cvar_VariableValue("cl_demoPos"), target, attacker, mod, air, cg.snap->ps.clientNum,
+                  t->lerpOrigin[0], t->lerpOrigin[1], t->lerpOrigin[2], a->lerpOrigin[0], a->lerpOrigin[1],
+                  a->lerpOrigin[2], cg.refdef.vieworg[0], cg.refdef.vieworg[1], cg.refdef.vieworg[2],
+                  cg.refdefViewAngles[YAW]);
+    }
+
     if (cg_drawDeadFriendTime.value != 0.0f && cgs.gametype >= GT_TEAM &&
         cg.snap->ps.persistant[PERS_TEAM] == cgs.clientinfo[target].team && target != cg.clientNum &&
         cgs.gametype != GT_RR && cgs.gametype != GT_FREEZE) {
@@ -323,6 +338,8 @@ static void CG_Obituary(entityState_t* ent) {
         case MOD_THAW:
             if (attacker == ENTITYNUM_WORLD || attacker < 0 || attacker >= MAX_CLIENTS) {
                 message = "was auto-thawed";
+            } else {
+                message = NULL;
             }
             break;
         default:
@@ -637,7 +654,7 @@ void CG_PainEvent(centity_t* cent, int health) {
     } else {
         snd = "*pain100_1.wav";
     }
-    trap_S_StartSound(NULL, cent->currentState.number, CHAN_VOICE, CG_CustomSound(cent->currentState.number, snd));
+    if (!pp_muteHurt.integer) trap_S_StartSound(NULL, cent->currentState.number, CHAN_VOICE, CG_CustomSound(cent->currentState.number, snd));
 
     cent->pe.painDirection ^= 1;
     cent->pe.painTime = cg.time;
@@ -809,6 +826,8 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
         return;
     }
 
+    CG_DemoLogEvent(cent, event, position);
+
     clientNum = es->clientNum;
     if (clientNum < 0 || clientNum >= MAX_CLIENTS) {
         clientNum = 0;
@@ -818,35 +837,35 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
     switch (event) {
         case EV_FOOTSTEP:
             DEBUGNAME("EV_FOOTSTEP");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                   cgs.media.footsteps[ci->footsteps][rand() & 3]);
             }
             break;
         case EV_FOOTSTEP_METAL:
             DEBUGNAME("EV_FOOTSTEP_METAL");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                   cgs.media.footsteps[FOOTSTEP_METAL][rand() & 3]);
             }
             break;
         case EV_FOOTSPLASH:
             DEBUGNAME("EV_FOOTSPLASH");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                   cgs.media.footsteps[FOOTSTEP_SPLASH][rand() & 3]);
             }
             break;
         case EV_FOOTWADE:
             DEBUGNAME("EV_FOOTWADE");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                   cgs.media.footsteps[FOOTSTEP_SPLASH][rand() & 3]);
             }
             break;
         case EV_SWIM:
             DEBUGNAME("EV_SWIM");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY,
                                   cgs.media.footsteps[FOOTSTEP_SPLASH][rand() & 3]);
             }
@@ -854,7 +873,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 
         case EV_FALL_SHORT:
             DEBUGNAME("EV_FALL_SHORT");
-            trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.landSound);
+            if (!pp_muteLand.integer) trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.landSound);
             if (clientNum == cg.predictedPlayerState.clientNum) {
                 cg.landChange = -8;
                 cg.landTime = cg.time;
@@ -862,7 +881,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             break;
         case EV_FALL_MEDIUM:
             DEBUGNAME("EV_FALL_MEDIUM");
-            trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*pain100_1.wav"));
+            if (!pp_muteLand.integer) trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*pain100_1.wav"));
             if (clientNum == cg.predictedPlayerState.clientNum) {
                 cg.landChange = -16;
                 cg.landTime = cg.time;
@@ -870,7 +889,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             break;
         case EV_FALL_FAR:
             DEBUGNAME("EV_FALL_FAR");
-            trap_S_StartSound(NULL, es->number, CHAN_AUTO, CG_CustomSound(es->number, "*fall1.wav"));
+            if (!pp_muteLand.integer) trap_S_StartSound(NULL, es->number, CHAN_AUTO, CG_CustomSound(es->number, "*fall1.wav"));
             cent->pe.painTime = cg.time;
             if (clientNum == cg.predictedPlayerState.clientNum) {
                 cg.landChange = -24;
@@ -897,12 +916,12 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             }
 
             trap_S_StartSound(cent->lerpOrigin, ENTITYNUM_WORLD, CHAN_AUTO, cgs.media.jumpPadSound);
-            trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*jump1.wav"));
+            if (!pp_muteJump.integer) trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*jump1.wav"));
             break;
 
         case EV_JUMP:
             DEBUGNAME("EV_JUMP");
-            trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*jump1.wav"));
+            if (!pp_muteJump.integer) trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*jump1.wav"));
             break;
         case EV_TAUNT:
             DEBUGNAME("EV_TAUNT");
@@ -1232,6 +1251,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_HIT");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitPlayer(es->weapon, position, dir, es->otherEntityNum);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
@@ -1239,6 +1259,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_MISS");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
@@ -1246,6 +1267,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_MISS_METAL");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             CG_WetImpact(position, es->weapon);  // FX-42
             break;
 
@@ -1265,6 +1287,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             if (es->eventParm != 255) {
                 ByteToDir(es->eventParm, dir);
                 CG_MissileHitWall(es->weapon, es->clientNum, es->pos.trBase, dir, IMPACTSOUND_DEFAULT);
+                CG_ShockwaveImpact(WP_RAILGUN, es->pos.trBase, dir);
             }
             break;
 
@@ -1610,18 +1633,19 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
         case EV_PAIN:
             DEBUGNAME("EV_PAIN");
             CG_PainEvent(cent, es->eventParm);
+            CG_EventFxPain(cent);
             break;
 
         case EV_DEATH1:
         case EV_DEATH2:
         case EV_DEATH3:
             DEBUGNAME("EV_DEATHx");
-            trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, va("*death%i.wav", event - EV_DEATH1 + 1)));
+            if (!pp_muteHurt.integer) trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, va("*death%i.wav", event - EV_DEATH1 + 1)));
             break;
 
         case EV_DROWN:
             DEBUGNAME("EV_DROWN");
-            trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*drown.wav"));
+            if (!pp_muteHurt.integer) trap_S_StartSound(NULL, es->number, CHAN_VOICE, CG_CustomSound(es->number, "*drown.wav"));
             break;
 
         case EV_OBITUARY:
@@ -1697,13 +1721,13 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 
         case EV_FOOTSTEP_SNOW:
             DEBUGNAME("EV_FOOTSTEP_SNOW");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY, cgs.media.footsteps[FOOTSTEP_SNOW][rand() & 3]);
             }
             break;
         case EV_FOOTSTEP_WOOD:
             DEBUGNAME("EV_FOOTSTEP_WOOD");
-            if (cg_footsteps.integer) {
+            if (cg_footsteps.integer && !pp_muteSteps.integer) {
                 trap_S_StartSound(NULL, es->number, CHAN_BODY, cgs.media.footsteps[FOOTSTEP_WOOD][rand() & 3]);
             }
             break;
@@ -1744,6 +1768,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             DEBUGNAME("EV_MISSILE_MISS_DMGTHROUGH");
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall_DmgThrough(position, dir, es->weapon);
+            CG_ShockwaveImpact(es->weapon, position, dir);
             CG_WetImpact(position, es->weapon);  // FX-42
             break;
         case EV_THAW_PLAYER:

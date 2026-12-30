@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "cg_local.h"
+#include "pp_visuals.h"
 #include "cg_fx_compat.h"
 
 char* cg_customSoundNames[MAX_CUSTOM_SOUNDS] = {
@@ -1124,7 +1125,9 @@ static void CG_PlayerAnimation(centity_t* cent, int* legsOld, int* legs, float* 
         return;
     }
 
-    if (cent->currentState.powerups & (1 << PW_HASTE)) {
+    if (cent->currentState.powerups & (1 << PW_FREEZE)) {
+        speedScale = 0;
+    } else if (cent->currentState.powerups & (1 << PW_HASTE)) {
         speedScale = 1.5;
     } else {
         speedScale = 1;
@@ -1614,7 +1617,9 @@ static void CG_PlayerPowerups(centity_t* cent, refEntity_t* torso) {
 
     ci = &cgs.clientinfo[cent->currentState.clientNum];
     if (powerups & (1 << PW_REDFLAG)) {
-        if (cg_flagStyle.integer != 2 && ci->newAnims) {
+        if (cg_flagStyle.integer == 2) {
+            CG_TrailItem(cent, cgs.media.raceFlagR);
+        } else if (ci->newAnims) {
             CG_PlayerFlag(cent, cgs.media.redFlagFlapSkin, torso);
         } else {
             CG_TrailItem(cent, cgs.media.redFlagModel);
@@ -1623,7 +1628,9 @@ static void CG_PlayerPowerups(centity_t* cent, refEntity_t* torso) {
     }
 
     if (powerups & (1 << PW_BLUEFLAG)) {
-        if (cg_flagStyle.integer != 2 && ci->newAnims) {
+        if (cg_flagStyle.integer == 2) {
+            CG_TrailItem(cent, cgs.media.raceFlagB);
+        } else if (ci->newAnims) {
             CG_PlayerFlag(cent, cgs.media.blueFlagFlapSkin, torso);
         } else {
             CG_TrailItem(cent, cgs.media.blueFlagModel);
@@ -1632,7 +1639,9 @@ static void CG_PlayerPowerups(centity_t* cent, refEntity_t* torso) {
     }
 
     if (powerups & (1 << PW_NEUTRALFLAG)) {
-        if (cg_flagStyle.integer != 2 && ci->newAnims) {
+        if (cg_flagStyle.integer == 2) {
+            CG_TrailItem(cent, cgs.media.raceFlagN);
+        } else if (ci->newAnims) {
             CG_PlayerFlag(cent, cgs.media.neutralFlagFlapSkin, torso);
         } else {
             CG_TrailItem(cent, cgs.media.neutralFlagModel);
@@ -1838,10 +1847,14 @@ static qboolean CG_ProjectedShadows(void) {
     return mode == 1 || (mode == 2 && cg.demoPlayback);
 }
 
+#include "pp_shadows.h"
+
 static qboolean CG_PlayerShadow(centity_t* cent, float* shadowPlane) {
     vec3_t end, mins = {-15, -15, 0}, maxs = {15, 15, 2};
     trace_t trace;
-    float alpha;
+    int number = cent->currentState.number;
+    ppShadow_t *cache = NULL;
+    qboolean drawMark;
 
     *shadowPlane = 0;
 
@@ -1851,6 +1864,16 @@ static qboolean CG_PlayerShadow(centity_t* cent, float* shadowPlane) {
 
     if (cent->currentState.powerups & (1 << PW_INVIS)) {
         return qfalse;
+    }
+
+    drawMark = cg_shadows.integer == 1 && !CG_ProjectedShadows();
+    if (drawMark && pp_shadowCache.integer && number >= 0 && number < MAX_CLIENTS) {
+        cache = &ppShadows[number];
+        if (PP_ReplayShadow(cache, cent)) {
+            *shadowPlane = cache->plane;
+            return qtrue;
+        }
+        cache->decal.count = 0;
     }
 
     VectorCopy(cent->lerpOrigin, end);
@@ -1864,14 +1887,7 @@ static qboolean CG_PlayerShadow(centity_t* cent, float* shadowPlane) {
 
     *shadowPlane = trace.endpos[2] + 1;
 
-    if (cg_shadows.integer != 1 || CG_ProjectedShadows()) {
-        return qtrue;
-    }
-
-    alpha = 1.0 - trace.fraction;
-
-    CG_ImpactMark(cgs.media.shadowMarkShader, trace.endpos, trace.plane.normal,
-                  cent->pe.legs.yawAngle, alpha, alpha, alpha, 1, qfalse, 24, qtrue);
+    if (drawMark) PP_ProjectShadow(cache, cent, &trace, *shadowPlane);
 
     return qtrue;
 }
@@ -1951,6 +1967,8 @@ static void CG_PlayerSplash(centity_t* cent) {
     trap_R_AddPolyToScene(cgs.media.wakeMarkShader, 4, verts);
 }
 
+static void Color_UnpackScale(refEntity_t* ent, int packed, int scale);
+
 void CG_AddRefEntityWithPowerups(refEntity_t* ent, entityState_t* state, int team) {
     if ((cgs.customSettings & 0x2000000) && state->number != cg.snap->ps.clientNum) {
         ent->customShader = cgs.media.noPlayerClipShader;
@@ -1989,14 +2007,28 @@ void CG_AddRefEntityWithPowerups(refEntity_t* ent, entityState_t* state, int tea
     }
 
     if (state->powerups & (1 << PW_FREEZE)) {
+        refEntity_t ice = *ent;
+        int viewerTeam = cgs.clientinfo[cg.predictedPlayerState.clientNum].team;
+        qboolean teammate = (viewerTeam == TEAM_RED || viewerTeam == TEAM_BLUE) && viewerTeam == team;
+        unsigned int color = teammate ? cg_teamFrozenColor.integer : cg_enemyFrozenColor.integer;
+        qhandle_t tintedShader;
+
         if (state->generic1 & 2) {
-            ent->customShader = cgs.media.iceShardShader1;
+            ice.customShader = cgs.media.iceShardShader1;
+            tintedShader = cgs.media.tintedIceShardShader1;
         } else if (state->generic1 & 1) {
-            ent->customShader = cgs.media.iceShardShader2;
+            ice.customShader = cgs.media.iceShardShader2;
+            tintedShader = cgs.media.tintedIceShardShader2;
         } else {
-            ent->customShader = cgs.media.iceShardShader3;
+            ice.customShader = cgs.media.iceShardShader3;
+            tintedShader = cgs.media.tintedIceShardShader3;
         }
-        trap_R_AddRefEntityToScene(ent);
+
+        if (color != 0xFFFFFFFFu && tintedShader) {
+            ice.customShader = tintedShader;
+            Color_UnpackScale(&ice, color, 1);
+        }
+        trap_R_AddRefEntityToScene(&ice);
     }
 }
 
@@ -2096,7 +2128,8 @@ static qboolean CG_PlayerTeamSkins(centity_t* cent, refEntity_t* legs, refEntity
         scale = 2;
     }
 
-    if (cg_deadBodyDarken.integer && (cent->currentState.eFlags & EF_DEAD)) {
+    if (cg_deadBodyDarken.integer && ((cent->currentState.eFlags & EF_DEAD) ||
+                                      (cent->currentState.powerups & (1 << PW_FREEZE)))) {
         Color_UnpackScale(legs, cg_deadBodyColor.integer, scale);
         Color_UnpackScale(torso, cg_deadBodyColor.integer, scale);
         Color_UnpackScale(head, cg_deadBodyColor.integer, scale);
@@ -2392,6 +2425,8 @@ void CG_Draw3DPlayerModel(int clientNum, int torsoAnim, float x, float y, float 
     trap_R_RenderScene(&refdef);
 }
 
+#include "pp_geometry.h"
+
 static void CG_AddEnemyOutline(const refEntity_t* part, const centity_t* cent, qboolean enemy) {
     static const float widths[] = {0.4f, 0.6f, 0.9f, 1.3f, 1.8f, 2.5f, 3.5f, 5.0f};
     refEntity_t outline;
@@ -2399,12 +2434,14 @@ static void CG_AddEnemyOutline(const refEntity_t* part, const centity_t* cent, q
     int packed, i;
 
     if (!cg_enemyOutline.integer || !enemy || !part->hModel || cent->currentState.number == cg.snap->ps.clientNum ||
-        (cent->currentState.eFlags & EF_DEAD) || (cent->currentState.powerups & (1 << PW_INVIS))) {
+        (cent->currentState.eFlags & EF_DEAD) ||
+        (cent->currentState.powerups & ((1 << PW_INVIS) | (1 << PW_FREEZE)))) {
         return;
     }
 
     perUnit = cg.refdef.height * 0.5f / tan(DEG2RAD(cg.refdef.fov_y * 0.5f));
-    want = (cg_enemyOutline.integer > 1 ? 2.2f : 1.4f) * Distance(cg.refdef.vieworg, part->origin) / perUnit;
+    want = pp_outlineWidth.value > 0 ? pp_outlineWidth.value : (cg_enemyOutline.integer > 1 ? 2.2f : 1.4f);
+    want *= Distance(cg.refdef.vieworg, part->origin) / perUnit;
     i = 0;
     while (i < (int)ARRAY_LEN(widths) - 1 && widths[i] < want) {
         i++;
@@ -2457,7 +2494,10 @@ void CG_Player(centity_t* cent) {
     }
 
     renderfx = 0;
-    if (cent->currentState.number == cg.snap->ps.clientNum) {
+    if (CG_DirectorHidesClient(clientNum)) {
+        /* Tooling: the director looks through this player's eyes. */
+        renderfx = RF_THIRD_PERSON;
+    } else if (cent->currentState.number == cg.snap->ps.clientNum) {
         if (!cg.renderingThirdPerson) {
             renderfx = RF_THIRD_PERSON;
         } else {
@@ -2472,6 +2512,8 @@ void CG_Player(centity_t* cent) {
     memset(&head, 0, sizeof(head));
 
     enemy = CG_PlayerTeamSkins(cent, &legs, &torso, &head);
+    if (enemy && (pp_material.integer || pp_box.integer))
+        PP_StylePlayer(cent, &legs, &torso, &head);
 
     CG_PlayerAngles(cent, legs.axis, torso.axis, head.axis);
 
@@ -2542,6 +2584,9 @@ void CG_Player(centity_t* cent) {
 
     CG_AddRefEntityWithPowerups(&torso, &cent->currentState, ci->team);
     CG_AddEnemyOutline(&torso, cent, enemy);
+    if (!(renderfx & RF_THIRD_PERSON)) {
+        CG_LightFxPlayer(cent, enemy, torso.shaderRGBA);
+    }
 
     if (cent->currentState.eFlags & EF_KAMIKAZE) {
         memset(&skull, 0, sizeof(skull));

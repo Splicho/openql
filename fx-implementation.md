@@ -124,6 +124,86 @@ other renderers 0 (the cgame then draws the FX-16/FX-25 polygons and sprites).
   wall). What is left is the layer itself: the pixels of big overlapping
   floor pools.
 
+## Muzzle flash light with cg_lightFx (FX-26)
+
+Stock adds the muzzle flash's dynamic light only while the flash model shows
+(`MUZZLE_FLASH_TIME`, 20 ms), at full strength, so it pops on and off: in a
+0.25x clip the floor's red went 4 -> 58 in one frame and back to 13 six frames
+later. With `cg_lightFx 1` (`CG_LightFxMuzzle`, one per client) it rises from
+30 % to full over 16 ms, holds while the flash shows and falls smoothly
+(`(1-u)^2 (1+2u)`) over 90 ms after it, keeping the colour and radius it had
+(`CG_AddPlayerWeapon` keeps positioning `tag_flash` while it fades).
+`cg_lightFxMuzzle` still scales it. With `cg_lightFx 0` nothing changes.
+
+## Rail beam light (FX-24)
+
+`cg_lightFxRailBeam` (default `0`, archived; needs `cg_lightFx 1`) makes a rail
+beam light its whole length in the shooter's rail colour (the forced
+weapon/enemy colour when one is set, else `color1`) for the beam's life, and
+fade with it. `> 0` scales the level (`1` is the tuned value). It works live:
+`0` puts out beams already in the air, and turning it on lights them, so a
+still can compare the same frame. A black rail (index 27, or a forced black
+colour) gives no light. The impact keeps its own flash (`cg_lightFxRail`).
+
+- Dynamic lights are points, so a beam is a row of them at fixed places
+  (`cg_lightfx.c`, `lfxBeam_t`, 16 beams): one per 224 units, at most 8, each
+  `1.3 x` the spacing wide (150..400 units). GL2's dlight falloff is flat to
+  ~0.58 r, so the pools merge into an even band on a wall or floor 0..100
+  units away (measured: no visible hot spots or gaps on blackcathedral).
+  A capsule light was not used: GL2 draws dlights as a forward pass per
+  surface and the smoke and sun-shaft shaders only take point lights.
+- Level over age: attack 0.6 -> 1 in 16 ms, a white-hot flash
+  (`exp(-age / 45 ms)`, rail colour mixed 55 % towards white) over a body that
+  falls smoothly (`(1-u)^2 (1+2u)`, u = age / `cg_railTrailTime`) to zero just
+  as `LE_FADE_RGB` ends the beam. Per-light level 0.55; radius grows 15 % with
+  the flash. It follows `cg_railTrailTime`, not `cg_lightFxDuration`.
+- Rank 1.8 in the frame's ranking (explosions 2.0, missiles 1.5, players 1.0).
+  Beams fired along the same path share their light (same equaliser as
+  explosions) instead of stacking.
+- `CG_LightFxFlush` (all cg_lightFx lights): the budget edge (`cg_lightFxMax`)
+  has a soft knee. A light fades with its score's margin over the first light
+  left out, full at 1.6 x that score, but the knee never reaches above the
+  light 4 places over the edge (`max / 4`, 1..4): when many lights weigh about
+  the same (two beams, rocket spam) only the last few places fade, the top of
+  the budget stays full. The edge rises at once and eases back down over
+  ~150 ms. Under the budget nothing changes. Checked: 8..28 looping rocket
+  lights at `cg_lightFxMax 16` never get darker as more are added, and stay
+  steady frame to frame at 17.
+- `tr_smoke.c` `Smoke_SetDlights` (both `cg_smoke 1` particles and `cg_smoke 2`
+  volume take 16 dlights): the scene's dlights are ranked by what they give
+  the smoke (brightness, reach into the smoke's bounds: the puffs drawn this
+  frame, or the active volume) and those that cannot reach it are left out,
+  with the same 4-place soft knee at the 16 cap. A rail beam visibly tints
+  nearby smoke in both modes.
+- GL1 / Vulkan: the same point lights through their classic dlights; they
+  work but are much fainter (colour capped at 1, projected dlight model).
+
+- With `cg_railStyle 2` (FX-26) the spiral's rings live `600 + i/2` ms, `i`
+  counted from 20 units past the muzzle, so they outlast the 400 ms core. Each
+  light of the row then fades over the life of the beam where it sits
+  (`max(cg_railTrailTime, rings there)`), and the beam stays until its far end
+  is gone. When an `.fx` trail script replaces the drawn trail, the light keeps
+  `cg_railTrailTime`.
+
+`lightfxtest <n> beam` puts `n` (1..16) looping beams side by side from the
+view to where it looks, staggered through their life, in your `color1`, at
+`cg_lightFxRailBeam` (or 1 when it is 0); `lightfxtest 0` clears. Combine with
+`lightfxstats reset` / `lightfxstats` to measure.
+
+Cost (RTX 4070, 2560x1440, enhanced GL2 set, MSAA 8, `cg_lightFxMax 16`, frozen
+demo frame on blackcathedral; `com_maxfpsUnfocused 0`, two runs each):
+
+| case | avg frame | fastest half |
+|---|---|---|
+| cg_lightFx 1, no beams (16 lights already) | 4.8-5.1 ms | 3.7-4.4 ms |
+| 4 looping beams | 5.1-5.2 ms | 4.1-4.3 ms |
+| 16 looping beams (budget all beam lights, ~290 u each) | 6.2 ms | 5.9-6.0 ms |
+| 16 beams, `cg_lightFxMax 32` | 6.1-6.3 ms | 5.9-6.0 ms |
+
+The GPU cost is the dlight passes: the budget caps how many, wide beam lights
+touch more surfaces than the halos they replace. CPU: at most 16 x 8 lights
+and a 16-beam equaliser per light, negligible.
+
 ## Wet surfaces, r_wetness (FX-42)
 
 `r_wetness 1` (or `2`, demos only; default 0, latched: it builds the code
@@ -357,7 +437,13 @@ cvar (0 off by default, 1 on, 2 demos only):
 - Predicted local rails now also get CG_ShockwaveImpact (cg_predict.c).
 - `cg_explosionShake` (0): rockets, grenades and BFG within 384 units shake
   the view up to that many degrees (cg_shockwave.c, applied in
-  CG_CalcViewValues). Independent of r_shockwave.
+  CG_CalcViewValues). Independent of r_shockwave. `cg_explosionShakeMode`
+  (2) says where: 0 never, 1 always, 2 only during demo playback (the
+  default, so a shake set for movies stays out of live play).
+  `shockwavetest [count] [seconds] [distance]` (kind 0) also shakes once, so
+  the mode can be checked anywhere: with `cg_explosionShake 8` a blast 64
+  units ahead moved the view 98 px (of 1280) in a demo at mode 2, 18 px in a
+  devmap game at mode 1, and 0 px in the game at mode 2 and the demo at 0.
 
 ## Current repair status (2026-11-21)
 
