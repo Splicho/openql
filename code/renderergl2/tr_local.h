@@ -2412,29 +2412,6 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 
-/* edge chips: broken convex brush edges made at map load (tr_edgechip.c) */
-extern cvar_t* r_edgeChip;
-extern cvar_t* r_edgeChipDistance;
-extern cvar_t* r_edgeChipDepth;
-extern cvar_t* r_edgeChipProfile;
-void R_EdgeChipInit(void);
-void RB_EdgeChipProfileBegin(void);
-void RB_EdgeChipProfileEnd(void);
-void RB_EdgeChipReset(void);
-qboolean RB_EdgeChipPending(void);
-int RB_EdgeChipPendingIndexes(void);
-int RB_EdgeChipPendingVerts(void);
-void RB_SurfaceEdgeChip(srfEdgeChip_t* surf);
-void RB_EdgeChipDraw(void);
-void R_EdgeChipWorld(world_t* w, const byte* fileBase, int fileLen, const dheader_t* header);
-qboolean R_EdgeChipNear(const msurface_t* surf);
-void R_EdgeChipDrawn(msurface_t* surf);
-void R_EdgeChipBeginView(void);
-void R_EdgeChipEndView(void);
-extern cvar_t* r_edgeChipDebug;
-qboolean R_EdgeChipSweepView(const refdef_t* fd, refdef_t* out, qboolean* worldOnly);
-void RB_EdgeChipCapture(void);
-
 /* shock waves */
 extern cvar_t* r_shockwave;
 void R_ShockwaveInit(void);
@@ -2486,6 +2463,29 @@ void R_LavaInit(void);
 void R_LavaShutdown(void);
 int R_LavaMode(void);
 qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
+
+/* edge chips: broken convex brush edges made at map load (tr_edgechip.c) */
+extern cvar_t* r_edgeChip;
+extern cvar_t* r_edgeChipDistance;
+extern cvar_t* r_edgeChipDepth;
+extern cvar_t* r_edgeChipProfile;
+void R_EdgeChipInit(void);
+void RB_EdgeChipProfileBegin(void);
+void RB_EdgeChipProfileEnd(void);
+void RB_EdgeChipReset(void);
+qboolean RB_EdgeChipPending(void);
+int RB_EdgeChipPendingIndexes(void);
+int RB_EdgeChipPendingVerts(void);
+void RB_SurfaceEdgeChip(srfEdgeChip_t* surf);
+void RB_EdgeChipDraw(void);
+void R_EdgeChipWorld(world_t* w, const byte* fileBase, int fileLen, const dheader_t* header);
+qboolean R_EdgeChipNear(const msurface_t* surf);
+void R_EdgeChipDrawn(msurface_t* surf);
+void R_EdgeChipBeginView(void);
+void R_EdgeChipEndView(void);
+extern cvar_t* r_edgeChipDebug;
+qboolean R_EdgeChipSweepView(const refdef_t* fd, refdef_t* out, qboolean* worldOnly);
+void RB_EdgeChipCapture(void);
 
 #define MAX_POLYS 8192
 #define MAX_POLYVERTS 32768
