@@ -1280,4 +1280,5 @@ void (*rb_surfaceTable[SF_NUM_SURFACE_TYPES])(void*) = {
     (void (*)(void*))RB_SurfaceEntity,
     (void (*)(void*))RB_SurfaceVaoMdvMesh,
     (void (*)(void*))RB_IQMSurfaceAnimVao,
+    (void (*)(void*))RB_SurfaceEdgeChip,
 };

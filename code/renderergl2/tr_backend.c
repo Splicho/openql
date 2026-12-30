@@ -993,6 +993,12 @@ const void* RB_DrawSurfs(const void* data) {
         RB_ShadowFinish();
 
         RB_RenderFlares();
+
+        // r_edgeChip see-through check (edgechip_sweep)
+        if (r_edgeChip->integer) {
+            RB_EdgeChipCapture();
+            SetViewportAndScissor();
+        }
     }
 
     if (glRefConfig.framebufferObject && tr.renderCubeFbo && backEnd.viewParms.targetFbo == tr.renderCubeFbo) {
@@ -1506,6 +1512,7 @@ void RB_ExecuteRenderCommands(const void* data) {
     int t1, t2;
 
     t1 = ri.Milliseconds();
+    RB_EdgeChipProfileBegin();
 
     while (1) {
         data = PADP(data, sizeof(void*));
@@ -1558,6 +1565,7 @@ void RB_ExecuteRenderCommands(const void* data) {
                 if (tess.numIndexes)
                     RB_EndSurface();
 
+                RB_EdgeChipProfileEnd();
                 t2 = ri.Milliseconds();
                 backEnd.pc.msec = t2 - t1;
                 return;
