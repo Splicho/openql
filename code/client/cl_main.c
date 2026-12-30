@@ -46,6 +46,7 @@ cvar_t* rconAddress;
 cvar_t* cl_timeout;
 cvar_t* cl_demoRecordMessage;
 cvar_t* cl_maxpackets;
+static cvar_t *ppPortCheck;
 cvar_t* cl_packetdup;
 cvar_t* cl_timeNudge;
 cvar_t* cl_autoTimeNudge;
@@ -161,6 +162,8 @@ static int noGameRestart = qfalse;
 
 static qboolean cl_workshopActive;
 static qboolean cl_workshopRestart;
+static int cl_workshopTotal;
+static uint64_t cl_workshopShown;
 
 static int cl_steamServersTaken;
 static qboolean cl_steamServersPending;
@@ -1550,7 +1553,12 @@ static void CL_DemoFastSeek(void) {
 void CL_DemoSeekApply(void) {
 	int target, ahead;
 
-	if (!clc.demoplaying || clc.state != CA_ACTIVE || cl_timedemo->integer) {
+	if (!clc.demoplaying || clc.state != CA_ACTIVE) {
+		return;
+	}
+	if (cl_timedemo->integer) {
+		/* Tooling: keep the position current so scans can log demo times. */
+		Cvar_Set("cl_demoPos", va("%d", CL_DemoPos()));
 		return;
 	}
 	if (demoSeekTarget < 0 && demoPauses && !cl_freezeDemo->integer
@@ -1636,7 +1644,7 @@ com_uncappedFrames when it runs.
 static void CL_DemoSeekUncap(void) {
 	static qboolean	uncapped;
 	qboolean		busy = clc.demoplaying && clc.state == CA_ACTIVE && cl_demoFastSeek->integer
-		&& demoSeekTarget >= 0;
+		&& (demoSeekTarget >= 0 || demoPrewarmEnd >= 0);
 
 	if (busy && !com_uncappedFrames) {
 		com_uncappedFrames = qtrue;
@@ -1911,6 +1919,7 @@ void CL_MapLoading(void) {
 }
 
 void CL_ClearState(void) {
+    CL_ResetPendingInput();
 
     Com_Memset(&cl, 0, sizeof(cl));
 }
@@ -1923,6 +1932,14 @@ static void CL_OldGame(void) {
     }
 }
 
+static void CL_ClearWorkshopProgress(void) {
+    cl_workshopTotal = 0;
+    cl_workshopShown = 0;
+    Cvar_Set("cl_downloadItem", "");
+    Cvar_Set("cl_downloadName", "");
+    Cvar_Set("cl_downloadTime", "0");
+}
+
 void CL_Disconnect(qboolean showMainMenu) {
     if (!com_cl_running || !com_cl_running->integer) {
         return;
@@ -1931,6 +1948,7 @@ void CL_Disconnect(qboolean showMainMenu) {
     Cvar_Set("r_uiFullScreen", "1");
 
     CL_ReplayDisconnect();
+    NET_PPPortReset();
 
     if (clc.demorecording) {
         CL_StopRecord_f();
@@ -1941,7 +1959,7 @@ void CL_Disconnect(qboolean showMainMenu) {
         clc.download = 0;
     }
     *clc.downloadTempName = *clc.downloadName = 0;
-    Cvar_Set("cl_downloadName", "");
+    CL_ClearWorkshopProgress();
 
     if (clc.demofile) {
         FS_FCloseFile(clc.demofile);
@@ -2644,13 +2662,27 @@ qboolean CL_Connected(void) {
     return (qboolean)(clc.state >= CA_CONNECTED);
 }
 
+static void CL_WorkshopTrack(void) {
+    uint64_t item;
+
+    if (!cl_workshopTotal) {
+        return;
+    }
+    item = Steam_WorkshopCurrent();
+    if (!item || item == cl_workshopShown) {
+        return;
+    }
+    cl_workshopShown = item;
+    Cvar_Set("cl_downloadItem", va("%llu", (unsigned long long)item));
+    Cvar_Set("cl_downloadName", va("Workshop item %i of %i", cl_workshopTotal - Steam_WorkshopPending() + 1, cl_workshopTotal));
+    Cvar_SetValue("cl_downloadTime", cls.realtime);
+}
+
 qboolean CL_InitDownloads(void) {
     char copy[BIG_INFO_STRING];
     const char* list;
     char* token;
     unsigned long long item;
-    int total = 0;
-    int index = 0;
 
     list = cl.gameState.stringData + cl.gameState.stringOffsets[CS_STEAM_WORKSHOP_IDS];
     if (clc.demoplaying) {
@@ -2665,20 +2697,16 @@ qboolean CL_InitDownloads(void) {
     Com_Printf("Server requires the following workshop items: %s\n", list);
     Q_strncpyz(copy, list, sizeof(copy));
     for (token = strtok(copy, " "); token; token = strtok(NULL, " ")) {
-        total++;
-    }
-    Q_strncpyz(copy, list, sizeof(copy));
-    for (token = strtok(copy, " "); token; token = strtok(NULL, " ")) {
         item = 0;
         sscanf(token, "%llu", &item);
         if (Steam_WorkshopQueue((uint64_t)item, qtrue)) {
             cl_workshopRestart = qtrue;
-            index++;
-            Cvar_Set("cl_downloadItem", token);
-            Cvar_Set("cl_downloadName", va("Workshop item %i of %i", index, total));
-            Cvar_SetValue("cl_downloadTime", cls.realtime);
         }
     }
+    // Steam's queue includes the active item and excludes already installed items.
+    cl_workshopTotal = Steam_WorkshopPending();
+    cl_workshopShown = 0;
+    CL_WorkshopTrack();
     clc.state = CA_CONNECTED;
     cl_workshopActive = qtrue;
     return qtrue;
@@ -2687,7 +2715,11 @@ qboolean CL_InitDownloads(void) {
 void CL_WorkshopFrame(void) {
     char missing[2048];
 
-    if (!cl_workshopActive || !Steam_WorkshopDone()) {
+    if (!cl_workshopActive) {
+        return;
+    }
+    if (!Steam_WorkshopDone()) {
+        CL_WorkshopTrack();
         return;
     }
     if (cl_workshopRestart) {
@@ -2703,6 +2735,9 @@ void CL_WorkshopFrame(void) {
                    missing);
     }
     cl_workshopActive = qfalse;
+    if (cl_workshopShown) {
+        CL_ClearWorkshopProgress();
+    }
     if (clc.state == CA_CONNECTED) {
         CL_DownloadsComplete();
     }
@@ -3292,20 +3327,26 @@ void CL_PacketEvent(netadr_t from, msg_t* msg) {
     }
 }
 
-void CL_CheckTimeout(void) {
-    if (clc.demoplaying) {
-        cl.timeoutcount = 0;
-        return;
-    }
-
-    if ((!CL_CheckPaused() || !sv_paused->integer) && clc.state >= CA_CONNECTED && clc.state != CA_CINEMATIC && cls.realtime - clc.lastPacketTime > cl_timeout->value * 1000) {
-        if (++cl.timeoutcount > 5) {
-            Com_Printf("\nServer connection timed out.\n");
-            CL_Disconnect(qtrue);
-            return;
+static qboolean CL_ConnectionTimedOut(void) {
+    if (!clc.demoplaying && clc.state >= CA_CONNECTED && clc.state != CA_CINEMATIC) {
+        // The local server sends no snapshots while paused. Keep the shared
+        // timeout/reconnect clock current until it resumes. The modified bit
+        // can stay set until a snapshot arrives, even after a real stall.
+        if (clc.state == CA_ACTIVE && clc.netchan.remoteAddress.type == NA_LOOPBACK &&
+            com_sv_running->integer && sv_paused->integer && cl_paused->integer) {
+            clc.lastPacketTime = cls.realtime;
+        } else if (cls.realtime - clc.lastPacketTime > cl_timeout->value * 1000) {
+            return ++cl.timeoutcount > 5;
         }
-    } else {
-        cl.timeoutcount = 0;
+    }
+    cl.timeoutcount = 0;
+    return qfalse;
+}
+
+void CL_CheckTimeout(void) {
+    if (CL_ConnectionTimedOut()) {
+        Com_Printf("\nServer connection timed out.\n");
+        CL_Disconnect(qtrue);
     }
 }
 
@@ -3343,6 +3384,10 @@ qboolean CL_SubMsecFrames(void) {
         return qfalse;
     }
     return qtrue;
+}
+
+qboolean CL_PacingAllowed(void) {
+    return CL_SubMsecFrames() && !Key_GetCatcher() && !CL_CheckPaused();
 }
 
 static int CL_DemoFrameMsec(int msec) {
@@ -3455,6 +3500,12 @@ void CL_Frame(int msec) {
         }
     }
 
+    // While `video` records, every frame advances 1000 / (cl_videoFrameRate *
+    // timescale) ms of game time (as in ioq3): timescale 2 records at half
+    // speed and 0.5 at double speed, the opposite of playback.  Slow motion
+    // by a factor s: cl_videoFrameRate 60 / s^2 with timescale s (960 for
+    // 0.25), then retime the file to 60 fps.  The missile smoke follows game
+    // time and is the same at any of these.
     if (CL_VideoRecording() && cl_videoFrameRate->integer && msec) {
         if (clc.state == CA_ACTIVE || cl_forceavidemo->integer) {
             /* Tooling: each video frame is 1/fps of demo time scaled by timescale,
@@ -3533,6 +3584,8 @@ void CL_Frame(int msec) {
     Steam_SetPlaying(clc.state == CA_ACTIVE && !(Key_GetCatcher() & KEYCATCH_UI) ? qtrue : qfalse);
 
     if (com_serviceFrame) {
+        if (clc.state == CA_ACTIVE && !clc.demoplaying && !com_sv_running->integer)
+            NET_PPPortFrame(clc.netchan.remoteAddress, ppPortCheck->integer);
         CL_SteamServersFrame();
 
         CL_WorkshopFrame();
@@ -3729,6 +3782,8 @@ void CL_InitRef(void) {
     ri.Milliseconds = CL_ScaledMilliseconds;
     ri.Microseconds = Sys_Microseconds;
     ri.SleepMicroseconds = Sys_SleepMicroseconds;
+    ri.PresentGate = Com_PresentGate;
+    ri.PacingActive = Com_PacingActive;
     ri.JobsSubmit = Com_JobsSubmit;
     ri.JobWorkers = Com_JobWorkers;
     ri.Sleep = Sys_Sleep;
@@ -4116,6 +4171,9 @@ void CL_Init(void) {
 
     cl_timeNudge = Cvar_GetRange("cl_timeNudge", "0", "-20", "0", CVAR_ARCHIVE | CVAR_REPLICATE);
     cl_autoTimeNudge = Cvar_GetRange("cl_autoTimeNudge", "0", "0", "1", CVAR_ARCHIVE | CVAR_REPLICATE);
+    Cvar_Get("pp_dpi", "800", CVAR_ARCHIVE);
+    // Sound previews are available before cgame starts.
+    Cvar_GetRange("pp_hitVolume", "100", "0", "200", CVAR_ARCHIVE);
     cl_shownet = Cvar_Get("cl_shownet", "0", CVAR_TEMP);
     cl_showSend = Cvar_Get("cl_showSend", "0", CVAR_TEMP);
     cl_showTimeDelta = Cvar_Get("cl_showTimeDelta", "0", CVAR_TEMP);
@@ -4129,6 +4187,7 @@ void CL_Init(void) {
     cl_autoRecordDemo = Cvar_Get("cl_autoRecordDemo", "0", CVAR_ARCHIVE);
     cl_matchAlerts = Cvar_Get("cl_matchAlerts", "7", CVAR_ARCHIVE);
     cl_videoFrameRate = Cvar_Get("cl_videoFrameRate", "60", CVAR_ARCHIVE);
+    Cvar_SetDescription(cl_videoFrameRate, "Frame rate of `video` captures. Each frame advances 1000 / (cl_videoFrameRate * timescale) ms of game time, so with `video` timescale 2 gives half speed and 0.5 double speed.\nSlow motion by s: cl_videoFrameRate 60/s^2 and timescale s (960 and 0.25 for quarter speed), then retime the file to 60 fps.");
     cl_videoCrf = Cvar_Get("cl_videoCrf", "16", CVAR_ARCHIVE);
     cl_aviPipeFormat = Cvar_Get("cl_aviPipeFormat", "", CVAR_ARCHIVE | CVAR_PROTECTED);
     Cvar_SetDescription(cl_aviPipeFormat, "ffmpeg codec options of `video` captures (ffmpeg next to the game or in PATH), e.g. \"-c:v h264_nvenc -preset p5 -tune hq -rc vbr -cq 14 -b:v 0 -an\". The engine keeps the piped input, the BT.709 limited-range yuv420p conversion and colour tags, and the .mp4 output. Codec options only (-c:v, -preset, -tune, -rc, -cq, -crf, -b:v, -frames:v, -movflags, -an...), no paths: anything else stops `video`. Empty: libx264 at cl_videoCrf with AAC audio. Windows uses its built-in encoder first. Split on spaces, \"double quotes\" keep one argument; no shell is involved. Protected: a server or a game module's cvar calls cannot change it.");
@@ -4159,6 +4218,7 @@ void CL_Init(void) {
     cl_anglespeedkey = Cvar_Get("cl_anglespeedkey", "1.5", CVAR_CHEAT);
 
     cl_maxpackets = Cvar_Get("cl_maxpackets", "125", CVAR_CHEAT);
+    ppPortCheck = Cvar_GetRange("pp_portCheck", "0", "0", "2", CVAR_ARCHIVE);
     cl_packetdup = Cvar_Get("cl_packetdup", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
 
     cl_run = Cvar_Get("cl_run", "1", CVAR_ARCHIVE);
@@ -4288,6 +4348,7 @@ void CL_Init(void) {
     cl_demoSeekStep = Cvar_Get("cl_demoSeekStep", "1000", 0);
     Cvar_CheckRange(cl_demoSeekStep, 16, 1000, qtrue);
     Cvar_SetDescription(cl_demoSeekStep, "With cl_demoFastSeek 0, the ms of demo a seek walks per drawn frame (16 to 1000). Small steps play every snapshot, as straight playback.");
+    Cvar_Get("cl_demoPrewarming", "0", CVAR_ROM | CVAR_TEMP);
     Cvar_Get("cl_frameMsec", "0", CVAR_ROM);
     Cvar_Get("cl_demoPrewarming", "0", CVAR_ROM | CVAR_TEMP);
     Cvar_Get("cl_demoMarks", "", CVAR_ROM);

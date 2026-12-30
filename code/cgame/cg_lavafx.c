@@ -1,21 +1,21 @@
 /*
 ===========================================================================
-Copyright (C) 2026 ioquakelive contributors
+Copyright (C) 2026 OpenQL contributors
 
-This file is part of ioquakelive source code.
+This file is part of OpenQL source code.
 
-ioquakelive source code is free software; you can redistribute it
+OpenQL source code is free software; you can redistribute it
 and/or modify it under the terms of the GNU General Public License as
 published by the Free Software Foundation; either version 2 of the License,
 or (at your option) any later version.
 
-ioquakelive source code is distributed in the hope that it will be
+OpenQL source code is distributed in the hope that it will be
 useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with ioquakelive source code; if not, write to the Free Software
+along with OpenQL source code; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
@@ -636,6 +636,18 @@ static void LavaFx_Bursts(double t) {
     }
 }
 
+#define LFX_LIGHT_RADIUS 230.0f
+
+/*
+With cg_lightFx on, through its budget (low rank: explosions and beams come
+first), so the renderer's MAX_DLIGHTS is not overrun; else straight to the scene.
+*/
+static void LavaFx_AddLight(const vec3_t org, float radius, float r, float g, float b) {
+    if (!CG_LightFxAmbient(org, radius, r, g, b)) {
+        trap_R_AddLightToScene(org, radius, r, g, b);
+    }
+}
+
 static void LavaFx_Lights(double t) {
     int best[LFX_LIGHTS], n = 0, i, j;
     float bestD[LFX_LIGHTS];
@@ -651,6 +663,16 @@ static void LavaFx_Lights(double t) {
         dist = VectorLength(d);
         if (dist > LFX_LIGHT_RANGE) {
             continue;
+        }
+        {
+            // a light that reaches nothing on screen takes no place
+            vec3_t org;
+
+            VectorCopy(anchors[i].org, org);
+            org[2] += 40.0f;
+            if (!CG_SphereInView(org, LFX_LIGHT_RADIUS) || !trap_R_inPVS(cg.refdef.vieworg, anchors[i].org)) {
+                continue;
+            }
         }
         if (n < LFX_LIGHTS) {
             best[n] = i;
@@ -685,7 +707,7 @@ static void LavaFx_Lights(double t) {
         VectorCopy(a->org, org);
         org[2] += 40.0f;
         if (k > 0.02f) {
-            trap_R_AddLightToScene(org, 230.0f, tint[0] * k * 0.22f, tint[1] * k * 0.22f, tint[2] * k * 0.22f);
+            LavaFx_AddLight(org, LFX_LIGHT_RADIUS, tint[0] * k * 0.22f, tint[1] * k * 0.22f, tint[2] * k * 0.22f);
         }
     }
 
@@ -697,14 +719,17 @@ static void LavaFx_Lights(double t) {
         if (pulses[i].radius <= 0 || age < 0 || age > 0.35f) {
             continue;
         }
+        if (!CG_SphereInView(pulses[i].org, pulses[i].radius)) {
+            continue;
+        }
         k = 1.0f - age / 0.35f;
         k *= k;
-        trap_R_AddLightToScene(pulses[i].org, pulses[i].radius, tint[0] * k * 0.6f, tint[1] * k * 0.6f, tint[2] * k * 0.6f);
+        LavaFx_AddLight(pulses[i].org, pulses[i].radius, tint[0] * k * 0.6f, tint[1] * k * 0.6f, tint[2] * k * 0.6f);
     }
 }
 
 static double LavaFx_Microseconds(void) {
-#ifndef Q3_VM
+#if !defined(Q3_VM) && !defined(_WIN32)
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1e6 + ts.tv_nsec * 1e-3;
