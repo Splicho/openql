@@ -400,6 +400,25 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_playerLean", "players lean into their strafes"},
     {"cg_shadows", "players' shadows"},
     {"cg_deferPlayers", "puts off loading a new player's model until a quiet moment"},
+    {"cg_gore", "amount of enhanced blood effects; requires cg_blood\n"
+                HV("0") "Off\n"
+                HV("1") "Reduced\n"
+                HV("2") "Full"},
+    {"cg_goreMarkTime", "how long blood stains last in milliseconds; a positive value enables stains. With 0, blood running on surfaces can still create stains that use cg_impactMarkTime"},
+    {"cg_goreMask", "opaque blood stain masks on renderers that support them\n"
+                    HV("0") "Off\n"
+                    HV("1") "On\n"
+                    HV("2") "Only in demos"},
+    {"cg_goreQuality", "detail and simulation budget of enhanced blood effects\n"
+                       HV("0") "Low, without fluid simulation\n"
+                       HV("1") "Standard\n"
+                       HV("2") "High, with more particles"},
+    {"cg_goreRun", "blood runs down walls\n"
+                   HV("0") "Off\n"
+                   HV("1") "On"},
+    {"cg_goreWater", "blood forms clouds in water\n"
+                     HV("0") "Off\n"
+                     HV("1") "On"},
     {"cg_blood", "blood effects"},
     {"cg_useQ3gibs", "1 uses Quake 3 body-part gibs and blood when the optional gore pack is installed; 0 uses Quake Live impact sparks instead"},
     {"cg_fxfile", "path to the .fx effect script loaded at map start, for example scripts/q3mme.fx; use fxload after changing it"},
@@ -417,6 +436,31 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_screenDamageAlpha", "strength of the flash when an enemy hurts you"},
     {"cg_screenDamageAlpha_Team", "strength of the flash when a teammate hurts you"},
 
+    {"cg_eventFxImpacts", "extra effects where shots strike surfaces\n"
+                          HV("0") "Off\n"
+                          HV("1") "On\n"
+                          HV("2") "Only in demos"},
+    {"cg_eventFxJumpPad", "extra effects when a player uses a jump pad\n"
+                          HV("0") "Off\n"
+                          HV("1") "On\n"
+                          HV("2") "Only in demos"},
+    {"cg_eventFxLightning", "extra effects at the end of the lightning beam\n"
+                            HV("0") "Off\n"
+                            HV("1") "On\n"
+                            HV("2") "Only in demos"},
+    {"cg_eventFxRail", "extra effects along rail shots\n"
+                       HV("0") "Off\n"
+                       HV("1") "On\n"
+                       HV("2") "Only in demos"},
+    {"cg_eventFxTeleport", "extra effects when a player teleports or respawns\n"
+                           HV("0") "Off\n"
+                           HV("1") "On\n"
+                           HV("2") "Only in demos"},
+    {"cg_smoke", "smoke rendering mode; falls back to the best mode the renderer supports\n"
+                 HV("0") "Off\n"
+                 HV("1") "Flat smoke\n"
+                 HV("2") "Volumetric smoke"},
+    {"cg_shotSmoke", "smoke strength along machinegun, shotgun, heavy machinegun and chaingun shots; requires cg_smoke and accepts 0 to 2, including fractions. 0 disables it"},
     {"cg_railStyle", "rail trail\n"
                      HV("1") "Beam\n"
                      HV("2") "Spiral"},
@@ -861,6 +905,7 @@ static const cvarHelp_t cvarHelp[] = {
                        HV("8") "Turns the sound back on"},
     {"cl_videoFrameRate", "frames per second of the " HC("video") " command"},
     {"cl_videoCrf", "quality of the " HC("video") " command with ffmpeg: lower is better and larger, 16 looks the same as the game"},
+    {"cl_aviPipeFormat", "ffmpeg output options of the " HC("video") " command, empty for libx264 at " HC("cl_videoCrf")},
     {"cl_aviMotionJpeg", "captures video as motion JPEG"},
     {"cl_forceavidemo", "plays demos at " HC("cl_videoFrameRate") " while capturing video"},
     {"cl_conXOffset", "moves the console text right, in pixels"},
@@ -1106,6 +1151,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"color2", "your second colour: it tints the rings of your rail trail"},
     {"com_crashed", "set by the game: 1 when the last run did not quit properly"},
     {"com_ignoreCrash", "1 skips the safe mode question after a run that did not quit properly"},
+    {"com_headless", "1 runs without a window for unattended renders: draws offscreen at the set size, answers dialogs on its own; Linux only, set at startup"},
     {"com_basegame", "folder the game takes its files from; read when the game starts"},
     {"com_blood", "blood effects"},
     {"com_cameraMode", "hides your player and your weapon, to film with the camera"},
@@ -1160,7 +1206,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"r_customPixelAspect", "shape of the pixel for " HC("r_mode") " -1; 1 is square"},
     {"r_dlightSaturation", "colour of the dynamic lights; 1 is the full colour and 0 is grey"},
     {"r_mapOverBrightCap", "brightest the map's lighting is allowed to get"},
-    {"r_maxQueuedFrames", "frames the card may have queued; 0 leaves it to the driver, as retail does"},
+    {"r_maxQueuedFrames", "frames the card may have queued; 0 leaves it to the driver, as retail does (headless, where the swap never waits: as many as r_videoReadbackBuffers, 3 to 4)"},
     {"r_prefetchTextures", "the map's textures are decoded on the workers ahead of time; 0 loads them one by one"},
     {"r_preferOpenGLES", "uses OpenGL ES\n"
                          HV("-1") "Only where the system has no other\n"

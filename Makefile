@@ -1990,6 +1990,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_shockwave.o \
   $(B)/$(BASEGAME)/cgame/cg_lightfx.o \
   $(B)/$(BASEGAME)/cgame/cg_eventfx.o \
+  $(B)/$(BASEGAME)/cgame/cg_wetness.o \
   $(B)/$(BASEGAME)/cgame/cg_ents.o \
   $(B)/$(BASEGAME)/cgame/cg_event.o \
   $(B)/$(BASEGAME)/cgame/cg_info.o \

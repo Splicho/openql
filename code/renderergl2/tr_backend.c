@@ -515,6 +515,7 @@ void RE_StretchRaw(int x, int y, int w, int h, int cols, int rows, const byte* d
     if (!tr.registered) {
         return;
     }
+    tr.frameDrawn = qtrue;
     R_IssuePendingRenderCommands();
 
     if (tess.numIndexes) {
@@ -725,7 +726,9 @@ const void* RB_DrawSurfs(const void* data) {
         qglEnable(GL_DEPTH_CLAMP);
     }
 
-    if (glRefConfig.framebufferObject && !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && (R_DEPTH_PREPASS() || isShadowView)) {
+    // FX-42: wet surfaces on screen need the prepass depth too (only then)
+    if (glRefConfig.framebufferObject && !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) &&
+        (R_DEPTH_PREPASS() || isShadowView || R_WetnessWanted())) {
         FBO_t* oldFbo = glState.currentFBO;
         vec4_t viewInfo;
 
@@ -930,6 +933,10 @@ const void* RB_DrawSurfs(const void* data) {
                 RB_InstantQuad2(quadVerts, texCoords);
             }
 
+            // FX-42: the wetness mask, which the main pass and the material
+            // pass of the screen space reflections read, main view only
+            RB_WetnessPass(oldFbo);
+
             // ambient occlusion for the main pass, main view only
             RB_AoPass(oldFbo);
 
@@ -1004,6 +1011,7 @@ const void* RB_DrawSurfs(const void* data) {
     }
 
     RB_AoEndView();
+    RB_WetnessEndView();
 
     backEnd.viewParms.isMirror = qfalse;
     backEnd.viewParms.flags = 0;
@@ -1131,11 +1139,18 @@ const void* RB_SwapBuffers(const void* data) {
         RB_EndSurface();
     }
 
+    cmd = (const swapBuffersCommand_t*)data;
+
+    // A frame that only simulated (the smoke prewarm of a demo seek) and drew
+    // nothing has nothing to show: no blit, no swap.  The fence ring below
+    // still keeps the CPU from running far ahead of the card.
+    if (!cmd->present) {
+        goto queued;
+    }
+
     if (r_showImages->integer) {
         RB_ShowImages();
     }
-
-    cmd = (const swapBuffersCommand_t*)data;
 
     if (r_measureOverdraw->integer) {
         int i;
@@ -1183,8 +1198,23 @@ const void* RB_SwapBuffers(const void* data) {
         qglEnable(GL_SCISSOR_TEST);
     }
 
-    if (r_maxQueuedFrames->integer > 0 && qglFenceSync) {
-        int depth = r_maxQueuedFrames->integer;
+    /*
+    How many frames the card may have queued.  In a window the swap holds the
+    CPU back on its own (the driver lets only a couple of frames queue), so 0
+    leaves it to the driver.  Headless (com_headless 1) the swap is a no-op on
+    a pbuffer: nothing holds the CPU back until the driver's command buffers
+    are full, and then it stalls for up to a second and a half at once.  Every
+    pass that runs on time (the smoke solver steps per 16 ms of game time)
+    then takes a big step after each stall, which makes the next stall longer:
+    clusters of 50-250 ms frames at the busy moments of a demo (PERF-08).  So
+    headless, 0 means as many frames as the video readback ring holds (3 by
+    default, at most MAX_FRAME_FENCES), which waits no longer than a capture
+    waits for its own readback.
+    */
+queued:
+    if ((r_maxQueuedFrames->integer > 0 || GLimp_IsHeadless() || !cmd->present) && qglFenceSync) {
+        int depth = r_maxQueuedFrames->integer > 0 ? r_maxQueuedFrames->integer
+                                                   : (int)Com_Clamp(3, MAX_FRAME_FENCES, r_videoReadbackBuffers->integer);
         int slot;
 
         if (depth > MAX_FRAME_FENCES) {
@@ -1203,7 +1233,9 @@ const void* RB_SwapBuffers(const void* data) {
 
     GLimp_LogComment("***************** RB_SwapBuffers *****************\n\n\n");
 
-    GLimp_EndFrame();
+    if (cmd->present) {
+        GLimp_EndFrame();
+    }
 
     backEnd.projection2D = qfalse;
 
@@ -1532,6 +1564,9 @@ void RB_ExecuteRenderCommands(const void* data) {
             case RC_VIDEOFRAME:
                 data = RB_TakeVideoFrameCmd(data);
                 break;
+            case RC_VIDEOACCUM:
+                data = RB_AccumulateVideoFrameCmd(data);
+                break;
             case RC_COLORMASK:
                 data = RB_ColorMask(data);
                 break;
@@ -1543,6 +1578,9 @@ void RB_ExecuteRenderCommands(const void* data) {
                 break;
             case RC_POSTPROCESS:
                 data = RB_PostProcess(data);
+                break;
+            case RC_SMOKE_SIMULATE:
+                data = RB_SmokeSimulate(data);
                 break;
             case RC_EXPORT_CUBEMAPS:
                 data = RB_ExportCubemaps(data);

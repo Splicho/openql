@@ -205,6 +205,7 @@ void CG_AddMarks(void) {
     int fade;
 
     CG_AddGoreStains();
+    CG_AddWetPatches();  // FX-42: water splashes' wet patches (r_wetness)
 
     if (!cg_addMarks.integer || !cg_impactMarkTime.integer) {
         return;

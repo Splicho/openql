@@ -47,6 +47,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #define RDF_NOWORLDMODEL 0x0001
 #define RDF_HYPERSPACE 0x0004
+// A world scene that only runs what simulates over time (the missile smoke
+// volume) and draws nothing: the smoke prewarm of a demo seek.  A frame whose
+// only scene is one of these, with no 2D drawn either, is not presented.
+// Renderers that do not know it draw the scene as usual.
+#define RDF_SIMULATE 0x0040
 
 typedef struct {
     vec3_t xyz;
@@ -137,7 +142,11 @@ typedef enum {
     // from frame to frame (r_fluidCaps & 2): skinNum is the film's slot
     // (0..2047) and only what changed is sent, thickness 0 frees the slot.
     // FLUID_WET_SCENE (radius 1): draw the kept films in this scene;
-    // oldframe 1: forget them all first.
+    // oldframe 1: forget them all first.  FX-42: a wet film's shaderRGBA[2]
+    // is how wet it leaves the surface under it (r_wetness, 0..1, the gloss
+    // level times how far it has dried).  FLUID_WATER_WET: a short-lived wet
+    // patch left by a water splash, for this scene only: origin, axis[0]
+    // the surface normal, radius, shaderRGBA[3] how wet, skinNum a seed.
     RT_FLUID,
 
     RT_MAX_REF_ENTITY_TYPE
@@ -149,6 +158,7 @@ typedef enum {
 #define FLUID_MIST 2
 #define FLUID_WET 3
 #define FLUID_WET_SCENE 4
+#define FLUID_WATER_WET 5  // FX-42
 
 typedef struct {
     refEntityType_t reType;
