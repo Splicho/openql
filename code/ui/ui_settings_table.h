@@ -46,6 +46,15 @@ static const stOption_t stOpts_r_picmip[] = {{"Low", "8"}, {"Medium", "2"}, {"Hi
 static const stOption_t stOpts_r_enablebloom[] = {{"Off", "0"}, {"On (One Pass)", "1"}, {"On (Two Passes)", "2"}};
 static const stOption_t stOpts_cl_renderer[] = {{"OpenGL 1", "opengl1"}, {"OpenGL 2", "opengl2"}};
 static const stOption_t stOpts_effectmode[] = {{"Off", "0"}, {"Always", "1"}, {"Demos Only", "2"}};
+static const stOption_t stOpts_r_filmlut[] = {{"None", ""}, {"Subtle Film", "filmic"}, {"Quake", "quake"}, {"Teal & Orange", "teal_orange"}, {"Cold Steel", "steel"}, {"Warm Golden", "golden"}, {"Bleach Bypass", "bleach_bypass"}, {"Gritty", "gritty"}, {"Punchy", "punchy"}, {"Neutral (Test)", "neutral"}};
+static const stOption_t stOpts_cg_smoke[] = {{"Classic", "0"}, {"Lit Particles", "1"}, {"Volumetric", "2"}};
+static const stOption_t stOpts_r_smokevolumequality[] = {{"Low", "1"}, {"Medium", "2"}, {"High", "3"}};
+static const stOption_t stOpts_r_sunshafts[] = {{"Off", "0"}, {"Shadow Traced", "1"}, {"Screen Space", "2"}};
+static const stOption_t stOpts_cg_gore[] = {{"Off", "0"}, {"Light", "1"}, {"Heavy", "2"}};
+static const stOption_t stOpts_cg_goreQuality[] = {{"Classic Marks", "0"}, {"Liquid (Play)", "1"}, {"Liquid (Capture)", "2"}};
+static const stOption_t stOpts_r_lava[] = {{"Original", "0"}, {"Flowing Crust", "1"}, {"Crust + Bubbles", "2"}, {"Simulated Crust", "3"}};
+static const stOption_t stOpts_r_lavalook[] = {{"No Crust", "1"}, {"Drifting Floes", "2"}, {"Half Crusted", "3"}};
+static const stOption_t stOpts_r_ao[] = {{"Off", "0"}, {"Game (Half Res)", "1"}, {"Capture (Full Res)", "2"}};
 static const stOption_t stOpts_r_dlightmode[] = {{"Classic", "0"}, {"Per Pixel", "1"}, {"Per Pixel + Shadows", "2"}};
 static const stOption_t stOpts_r_sunshadows[] = {{"Off", "0"}, {"Maps Built For It", "1"}, {"Any Map With A Sun", "2"}};
 static const stOption_t stOpts_r_ext_framebuffer_multisample[] = {{"Off", "0"}, {"2x", "2"}, {"4x", "4"}, {"8x", "8"}};
@@ -87,10 +96,15 @@ static const stOption_t stOpts_cg_crosshairpreset[] = {
     {"Square", "13"},        {"Diamond", "14"},    {"Chevron", "15"},      {"Asterisk", "16"},
     {"Brackets", "17"}};
 
+#include "ui_pp_choices.h"
+
 static const stCvar_t stCvars[] = {
+#include "ui_pp_rows.h"
     {ST_TAB_INPUT, "Mouse Settings", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
     {ST_TAB_INPUT, "Invert Mouse", "m_pitch", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_m_pitch, 2, NULL, 0},
     {ST_TAB_INPUT, "Mouse Sensitivity", "sensitivity", ST_RANGE, 0.0f, 25.0f, 0.1f, NULL, 0, NULL, 0},
+    {ST_TAB_INPUT,"DPI for calculator","pp_dpi",ST_INPUT,0,0,0,NULL,0,"Used to calculate turn distance. The mouse driver stays unchanged.",0},
+    {ST_TAB_INPUT,"cm per 360","ui_ppCm",ST_INPUT,0,0,0,NULL,0,"Edits base sensitivity using DPI and yaw.",0},
     {ST_TAB_INPUT, "Mouse DPI", "m_cpi", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_INPUT, "Mouse Acceleration", "cl_mouseaccel", ST_RANGE, 0.0f, 5.0f, 0.1f, NULL, 0, NULL, 1},
     {ST_TAB_INPUT, "Mouse Acceleration Offset", "cl_mouseacceloffset", ST_RANGE, 0.0f, 25.0f, 0.25f, NULL, 0, NULL, 1},
@@ -206,7 +220,10 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_HUD, "Use Item Message", "cg_useitemmessage", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_useitemmessage, 3, "Display a message when a holdable item is used.", 0},
     {ST_TAB_HUD, "Use Item Warning", "cg_useitemwarning", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_useitemwarning, 3, "Display a message when a holdable item is unvailable.", 0},
     {ST_TAB_HUD, "Team Overlay", "cg_drawteamoverlay", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_drawteamoverlay, 3, "List your teammates health, armor, location and held weapons and powerups.", 0},
-    {ST_TAB_HUD, "Draw FPS", "cg_drawfps", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Display the frames per second in which the game is rendered.", 0},
+    {ST_TAB_HUD,"Draw FPS","cg_drawfps",ST_SELECT,0,4,1,ppFPSDisplay,ARRAY_LEN(ppFPSDisplay),"Full statistics include frame time, 1% and 0.1% lows and worst frame.",0},
+    {ST_TAB_HUD,"Fight Accuracy","pp_accuracy",ST_SELECT,0,3,1,ppAccuracyOpts,ARRAY_LEN(ppAccuracyOpts),"Shows recent LG and rail accuracy. Resets after three seconds without a shot.",0},
+    {ST_TAB_HUD,"Hide Names on Fire","pp_hideName",ST_BOOL,0,1,1,NULL,0,NULL,0},
+    {ST_TAB_HUD,"HUD Font","pp_font",ST_SELECT,0,0,0,ppFonts,0,"Choose a built-in or available imported font. An unavailable font uses Game until it returns.",0},
     {ST_TAB_HUD, "Draw Lagometer", "cg_lagometer", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_lagometer, 3, "Display a network performance graph to monitor ping and packet loss.", 0},
     {ST_TAB_HUD, "Draw Rewards", "cg_drawrewards", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Display reward notifications when you receive a medal, such as 'Impressive'.", 0},
     {ST_TAB_HUD, "Draw Speedometer", "cg_speedometer", ST_SELECT, 0.0f, 4.0f, 0.0f, stOpts_cg_speedometer, 4, "Display the rate in which your player is moving in units per second (ups).", 0},
@@ -225,6 +242,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_HUD, "Power-up Indicators", "cg_poweruppois", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_poweruppois, 3, NULL, 1},
     {ST_TAB_HUD, "Game Events in Kill Feed", "ch_gameevents", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_HUD, "Animated Chat", "ch_animatescroll", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, NULL, 1},
+    {ST_TAB_HUD, "Chat Size", "ch_chatscale", ST_RANGE, 0.5f, 2.0f, 0.1f, NULL, 0, "Scale chat messages and history. Use 1 for the default size or 1.5 for 50% larger text.", 1},
     {ST_TAB_HUD, "Chat Lines", "ch_chatlines", ST_RANGE, 1.0f, 10.0f, 1.0f, NULL, 0, NULL, 1},
     {ST_TAB_HUD, "Animated Medals", "ch_animaterewardicons", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_ch_animaterewardicons, 3, NULL, 1},
     {ST_TAB_HUD, "Typing Balloon Animation", "cg_animatechatballoon", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, NULL, 1},
@@ -233,6 +251,9 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_HUD, "Demo Recording Name", "ch_recordmessage", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Display the name of the demo while it is being recorded.", 1},
     {ST_TAB_CROSSHAIR, "Crosshair", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
     {ST_TAB_CROSSHAIR, "Preview", NULL, ST_CROSSHAIRPREVIEW, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
+    {ST_TAB_CROSSHAIR, "++ Crosshair", "pp_cross", ST_SELECT, 0, 0, 0, ppCrosses, 0, "++ designs are built in. Imported designs appear when available. Game uses Classic or Custom below.", 0},
+    {ST_TAB_CROSSHAIR, "Image Size", "pp_crossSize", ST_RANGE, 1, 200, 1, NULL, 0, "Size of the imported image, scaled like Classic Size.", 1},
+    {ST_TAB_CROSSHAIR, "Use Image Colors", "pp_crossOwn", ST_BOOL, 0, 1, 0, NULL, 0, "Turn off to tint the image with your crosshair color. Brightness applies in either mode.", 0},
     {ST_TAB_CROSSHAIR, "Style", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_CROSSHAIR, "Shape", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_CROSSHAIR, "Crosshair Style", "cg_crosshairstyle", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_crosshairstyle, 2, "Classic draws one of the stock crosshairs, Custom draws the one built below.", 0},
@@ -283,6 +304,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Team Head Color", "cg_teamheadcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_TEAM, "Team Upper Color", "cg_teamuppercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_TEAM, "Team Lower Color", "cg_teamlowercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
+    {ST_TAB_TEAM, "Team Frozen Color", "cg_teamfrozencolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the ice effect on frozen teammates.", 0},
     {ST_TAB_TEAM, "Force Team Weapon Color", "cg_forceteamweaponcolor", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Force teammates' grenades and rails to use 'Team Upper' color.", 0},
     {ST_TAB_TEAM, "Team Damage Indicator", "cg_screendamage_team", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Choose the color in which teammate hits are indicated on your screen.", 0},
     {ST_TAB_TEAM, "Team Damage Alpha", "cg_screendamagealpha_team", ST_RANGE, 0.0f, 255.0f, 5.0f, NULL, 0, NULL, 0},
@@ -292,6 +314,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Enemy Head Color", "cg_enemyheadcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_TEAM, "Enemy Upper Color", "cg_enemyuppercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_TEAM, "Enemy Lower Color", "cg_enemylowercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
+    {ST_TAB_TEAM, "Enemy Frozen Color", "cg_enemyfrozencolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the ice effect on frozen enemies.", 1},
     {ST_TAB_TEAM, "Enemy Outline", "cg_enemyoutline", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_enemyoutline, 3, "Draw a thin outline around enemies, only where they can be seen.", 1},
     {ST_TAB_TEAM, "Enemy Outline Color", "cg_enemyoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_TEAM, "Force Enemy Weapon Color", "cg_forceenemyweaponcolor", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Force enemies' grenades and rails to use 'Enemy Upper' color.", 1},
@@ -304,6 +327,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_WEAPONS, "Gun Model", "cg_drawgun", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_drawgun, 4, "Alter the display of your currently held weapon.", 0},
     {ST_TAB_WEAPONS, "Gun Position", "cg_guny", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_guny, 4, "The screen alignment of your held weapon.", 0},
     {ST_TAB_WEAPONS, "Gun Skin", "cg_gunskin", ST_SELECT, 0.0f, 1.0f, 0.0f, stOpts_cg_gunskin, 2, "Use a fullbright weapon skin for your own held weapon.", 0},
+    {ST_TAB_WEAPONS, "Enemy Weapon Brightness", "cg_enemyweaponbrightness", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Dim fullbright skins on enemy guns. Use 1 for full brightness or 0.5 for half. Requires the enemy option in cg_drawBrightWeapons (4).", 0},
     {ST_TAB_WEAPONS, "Muzzle Flash", "cg_muzzleflash", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Toggle the display of your weapons' muzzle flash.", 0},
     {ST_TAB_WEAPONS, "Brass Ejections", "cg_brasstime", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_brasstime, 4, "The amount of time brass ejections remain in the worldspace.", 0},
     {ST_TAB_WEAPONS, "Impact Marks", "cg_impactmarktime", ST_SELECT, 0.0f, 10000.0f, 0.0f, stOpts_cg_impactmarktime, 4, NULL, 0},
@@ -389,6 +413,9 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_VIDEO, "Contrast", "r_filmContrast", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Deepens shadows and lifts highlights.", 0, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Saturation", "r_filmSaturation", ST_RANGE, 0.0f, 2.0f, 0.05f, NULL, 0, "1 leaves colours alone, 0 is black and white.", 0, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Split Toning", "r_filmTint", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Cools the shadows and warms the highlights.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Color Look (LUT)", "r_filmLut", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_filmlut, 10, "A ready made colour grade, like a film or photo filter. Applied after the sliders above. Your own .cube files go in luts/ and are set with r_filmLut.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Look Strength", "r_filmLutStrength", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "How much of the colour look to use. 0 is none, 1 is all of it.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Per Map Looks", "r_filmLutPerMap", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Use luts/maps/<mapname>.cube instead on maps that have one.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Sharpen", "r_filmSharpen", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Counters the softness of antialiasing and bloom.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Vignette", "r_filmVignette", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Darkens the corners of the view.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Film Grain", "r_filmGrain", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, "Fine animated noise over the view.", 1, "cl_renderer", "opengl2"},
@@ -413,11 +440,63 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_VIDEO, "Focus Distance", "r_dofFocus", ST_RANGE, 0.0f, 4000.0f, 50.0f, NULL, 0, "In world units. 0 focuses on whatever is at the centre of the view.", 0, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Focus Range", "r_dofRange", ST_RANGE, 50.0f, 3000.0f, 50.0f, NULL, 0, "Distance from the focus at which the blur reaches full strength.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Blur Size", "r_dofStrength", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, NULL, 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Ambient Particles", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
+    {ST_TAB_VIDEO, "Enabled", "cg_ambientParticles", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Dust motes that drift in the air and glint where the light is strong. Demos Only keeps them off while you play.", 0},
+    {ST_TAB_VIDEO, "Density", "cg_ambientParticleDensity", ST_RANGE, 0.0f, 4.0f, 0.25f, NULL, 0, "How many motes float around the view.", 0},
+    {ST_TAB_VIDEO, "Size", "cg_ambientParticleSize", ST_RANGE, 0.25f, 4.0f, 0.25f, NULL, 0, NULL, 1},
+    {ST_TAB_VIDEO, "Brightness", "cg_ambientParticleBrightness", ST_RANGE, 0.0f, 4.0f, 0.1f, NULL, 0, NULL, 1},
+    {ST_TAB_VIDEO, "Embers", "cg_ambientEmbers", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Sparks rising from lava and flames.", 0},
     {ST_TAB_VIDEO, "Water Refraction", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Enabled", "r_waterRefraction", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Ripple what is seen through water surfaces. The first time you enable it, press Apply video settings.", 0, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Strength", "r_waterRefractionStrength", ST_RANGE, 0.0f, 1.0f, 0.05f, NULL, 0, NULL, 0, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Ripple Size", "r_waterRefractionScale", ST_RANGE, 8.0f, 256.0f, 8.0f, NULL, 0, "In world units.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_VIDEO, "Ripple Speed", "r_waterRefractionSpeed", ST_RANGE, 0.0f, 3.0f, 0.1f, NULL, 0, "0 freezes the ripples.", 1, "cl_renderer", "opengl2"},
+    /* The fork's effects, one section per family. Add a new effect cvar to its
+       section, gate it on cl_renderer opengl2 when only that renderer has it,
+       and end its tip with "Press Apply video settings." when it is latched or
+       needs a vid_restart to turn on. */
+    {ST_TAB_VIDEO, "Effects", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
+    {ST_TAB_VIDEO, "Missile Smoke", "cg_smoke", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_smoke, 3, "Rocket and grenade trails. Lit Particles are shaded by the map light; Volumetric is real smoke that drifts and is pushed by players and explosions (needs OpenGL 4.3).", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Volumetric Smoke Quality", "r_smokeVolumeQuality", ST_SELECT, 1.0f, 3.0f, 0.0f, stOpts_r_smokevolumequality, 3, "Grid size and ray march steps of Volumetric smoke. High costs the most.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Smoke Prewarm (Demos)", "r_smokePrewarm", ST_RANGE, 0.0f, 5.0f, 0.5f, NULL, 0, "Seconds of a demo replayed before a seek target so the smoke is already there. 0 starts without smoke.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Explosion Lights", "cg_lightFx", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Coloured explosion lights with a hot flash that cools as it fades, and a faint glow over players. Needs Dynamic Light.", 0},
+    {ST_TAB_VIDEO, "Shock Waves", "r_shockwave", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Bend the view in an expanding ring around explosions and rail impacts. The first time you enable it, press Apply video settings.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Sun Shafts", "r_sunShafts", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_r_sunshafts, 3, "Soft beams of sunlight in the air. Shadow Traced follows Sun Shadows when they are drawn, else falls back to Screen Space.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Lava & Slime", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Lava Surface", "r_lava", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_r_lava, 4, "Modern lava: crust plates with glowing cracks that flow. Bubbles grow and burst; Simulated Crust also moves the crust of the pools.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Crust", "r_lavaLook", ST_SELECT, 1.0f, 3.0f, 0.0f, stOpts_r_lavalook, 3, "How much crust covers the modern lava.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Slime & Acid Too", "r_lavaSlime", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Draw slime and acid the modern way as well, with their own colour.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Lava Glow", "r_lavaGlow", ST_RANGE, 0.2f, 4.0f, 0.1f, NULL, 0, "Brightness of the lava's own light.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Flow Speed", "r_lavaSpeed", ST_RANGE, 0.0f, 4.0f, 0.1f, NULL, 0, NULL, 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Bubble Splashes", "cg_lavaBubbles", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Droplets, sparks and a flash where bubbles burst near you. Needs Crust + Bubbles or more.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Lava Lights", "cg_lavaLights", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Warm flickering light from the lava onto what is around it. Needs Crust + Bubbles or more.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Heat Haze", "r_heatHaze", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Shimmer of the hot air over lava. The first time you enable it, press Apply video settings.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Heat Haze Strength", "r_heatHazeStrength", ST_RANGE, 0.0f, 4.0f, 0.1f, NULL, 0, "How far the hot air bends the view.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Lava Smoke", "cg_lavaSmoke", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Smoke over lava, lit from below.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Event Effects", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
+    {ST_TAB_VIDEO, "Teleports", "cg_eventFxTeleport", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Flash and sparks where players teleport or respawn. Demos Only keeps it off while you play.", 0},
+    {ST_TAB_VIDEO, "Impacts", "cg_eventFxImpacts", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Sparks and chips off metal and stone where missiles and bullets hit.", 0},
+    {ST_TAB_VIDEO, "Jump Pads", "cg_eventFxJumpPad", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "A short burst when a jump pad throws a player.", 0},
+    {ST_TAB_VIDEO, "Railgun", "cg_eventFxRail", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Sparks in the shooter's rail colour where a rail shot hits.", 1},
+    {ST_TAB_VIDEO, "Lightning Gun", "cg_eventFxLightning", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Small arcs crawl over players hit by the lightning gun.", 1},
+    {ST_TAB_VIDEO, "Gore", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
+    {ST_TAB_VIDEO, "Enabled", "cg_gore", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_gore, 3, "Blood spray, mist and drops on hits and gibs. Needs blood on. The options below need it too.", 0},
+    {ST_TAB_VIDEO, "Blood Quality", "cg_goreQuality", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_goreQuality, 3, "Liquid blood lit by the surface it lands on, running and drying. Capture is heavier, for recording demos.", 0},
+    {ST_TAB_VIDEO, "Amount of Blood", "cg_goreAmount", ST_RANGE, 0.25f, 2.0f, 0.25f, NULL, 0, "How much blood each hit and gib spills.", 1},
+    {ST_TAB_VIDEO, "Blood Stain Time", "cg_goreMarkTime", ST_RANGE, 0.0f, 60000.0f, 1000.0f, NULL, 0, "Milliseconds blood marks stay, drying as they age. 0 uses the normal mark time.", 0},
+    {ST_TAB_VIDEO, "Keep Off Glass", "cg_goreMask", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_effectmode, 3, "Blood never paints over glass, water or the holes of grates. Demos Only keeps it off while you play.", 0},
+    {ST_TAB_VIDEO, "Blood Runs", "cg_goreRun", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Blood crawls down walls, pools on floors and drips from ceilings.", 1},
+    {ST_TAB_VIDEO, "Blood in Water", "cg_goreWater", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Blood that reaches water spreads as dark red clouds.", 1},
+    {ST_TAB_VIDEO, "Materials & Reflections", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Normal Maps", "r_normalMapping", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Surface relief from the _n maps of HD texture packs. Press Apply video settings.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Specular Maps", "r_specularMapping", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Shine and roughness from the _s maps of HD texture packs. Press Apply video settings.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Cube Map Reflections", "r_cubeMapping", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Reflections of the surroundings on shiny surfaces. Specular Maps need it to look right. Press Apply video settings.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Screen Space Reflections", "r_ssr", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Players and lights on screen reflect in metal, wet stone and other glossy surfaces.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Reflection Strength", "r_ssrIntensity", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, NULL, 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Reflectivity", "r_ssrF0Scale", ST_RANGE, 0.0f, 10.0f, 0.5f, NULL, 0, "How strongly surfaces reflect when seen head on.", 0, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Horizon Occlusion (GTAO)", "r_ao", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_r_ao, 3, "Contact shadows in corners, edges and joints. Capture is for recording videos. Press Apply video settings.", 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Occlusion Strength", "r_aoIntensity", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, NULL, 1, "cl_renderer", "opengl2"},
+    {ST_TAB_VIDEO, "Occlusion Radius", "r_aoRadius", ST_RANGE, 8.0f, 256.0f, 8.0f, NULL, 0, "Reach of the occlusion in world units. A player is 56 tall.", 1, "cl_renderer", "opengl2"},
     {ST_TAB_SOUND, "Sound", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
     {ST_TAB_SOUND, "Master Volume", "s_volume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Adjust the master game volume.", 0},
     {ST_TAB_SOUND, "Music Volume", "s_musicvolume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Adjust the in-game music volume.", 0},
@@ -428,16 +507,29 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_SOUND, "Mute in Background", "s_mutebackground", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_SOUND, "Announcer Voice", "cg_announcer", ST_SELECT, 1.0f, 4.0f, 0.0f, stOpts_cg_announcer, 4, NULL, 1},
     {ST_TAB_SOUND, "Ambient Sound", "s_ambient", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play ambient map sounds.", 1},
-    {ST_TAB_SOUND, "Hit Beep Style", "cg_hitbeep", ST_SELECT, 0.0f, 10.0f, 0.0f, stOpts_cg_hitbeep, 11, "Sound played when obtaining a hit on an enemy player. Ascending and Descending use the three Quake Live hit beeps; the OSP and QC styles follow the damage of your hits.", 1},
+    {ST_TAB_SOUND,"Hit Feedback",NULL,ST_HEADING,0,0,0,NULL,0,NULL,-1},
+    {ST_TAB_SOUND,"Hit Beep Timing","pp_hitMode",ST_SELECT,0,3,1,ppHits,ARRAY_LEN(ppHits),"Client side predicts LG and rail hits immediately. Exact uses snapshot history after calibration.",0},
+    {ST_TAB_SOUND,"Hit Volume (%)","pp_hitVolume",ST_RANGE,0,200,5,NULL,0,"Applies to imported sounds and previews. Built-in styles use this with Exact, Client side or Server timing.",1},
+    {ST_TAB_SOUND,"Search Hit Beeps","ui_ppSearch",ST_INPUT,0,0,0,NULL,0,"Search ++ tones and available imports by name. Clear to show all.",0},
+    {ST_TAB_SOUND,"Hit Beep Style","cg_hitbeep",ST_SELECT,0,BG_PP_HIT_LAST,1,ppSounds,0,"Select to preview. ++ tones are built in. Unavailable imports use QC until they return.",1},
     {ST_TAB_SOUND, "Damage Sound", "cg_damagesound", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "OSP Quake Champions sound when you take damage, louder and longer with more damage.", 0},
     {ST_TAB_SOUND, "Stack Hit Sounds", "cg_stackhitsounds", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Add up the damage of quick hits so the OSP hit beep climbs while you keep hitting.", 1},
     {ST_TAB_SOUND, "Stack Hit Sounds Timeout", "cg_stackhitsoundstimeout", ST_RANGE, 0.0f, 2000.0f, 50.0f, NULL, 0, "Hits closer together than this many milliseconds are added up.", 0},
+    {ST_TAB_SOUND,"Other sounds",NULL,ST_HEADING,0,0,0,NULL,0,NULL,-1},
     {ST_TAB_SOUND, "Kill Beep Style", "cg_killbeep", ST_SELECT, 0.0f, 16.0f, 0.0f, stOpts_cg_killbeep, 17, "Sound played when obtaining a frag on an enemy player.", 1},
     {ST_TAB_SOUND, "Chat Beep", "cg_chatbeep", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play a chat beep sound when a chat message is received.", 1},
     {ST_TAB_SOUND, "Team Chat Beep", "cg_teamchatbeep", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play a chat beep sound when a teamchat message is received.", 1},
     {ST_TAB_SOUND, "Doppler Sound", "s_doppler", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Use doppler sound effects.", 1},
     {ST_TAB_SOUND, "End Game Buzzer", "cg_buzzersound", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play the buzzer sound at the end of the match.", 1},
     {ST_TAB_SOUND, "Voice Chat Indicator", "cg_voicechatindicator", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_voicechatindicator, 3, NULL, 1},
+    {ST_TAB_SOUND,"Mute Sounds",NULL,ST_HEADING,0,0,0,NULL,0,NULL,-1},
+    {ST_TAB_SOUND,"Pain and Death","pp_muteHurt",ST_BOOL,0,1,1,NULL,0,NULL,0},
+    {ST_TAB_SOUND,"Footsteps","pp_muteSteps",ST_BOOL,0,1,1,NULL,0,NULL,1},
+    {ST_TAB_SOUND,"Jumps","pp_muteJump",ST_BOOL,0,1,1,NULL,0,NULL,0},
+    {ST_TAB_SOUND,"Landings","pp_muteLand",ST_BOOL,0,1,1,NULL,0,NULL,1},
+    {ST_TAB_SOUND,"My LG Fire","pp_muteOwn",ST_BOOL,0,1,1,NULL,0,NULL,0},
+    {ST_TAB_SOUND,"Other LG Fire","pp_muteOthers",ST_BOOL,0,1,1,NULL,0,NULL,1},
+    {ST_TAB_SOUND,"LG Hum","pp_muteHum",ST_BOOL,0,1,1,NULL,0,NULL,0},
     {ST_TAB_SPECTATING, "Spectating", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
     {ST_TAB_SPECTATING, "Overhead Names", "cg_specnames", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_specnames, 3, "Toggle the display of players' names drawn over their heads while free float spectating.", 0},
     {ST_TAB_SPECTATING, "Follow Killer", "cg_followkiller", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "While spectating, switch to the player who killed whom you were following.", 0},
@@ -459,5 +551,25 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_STREAMING, "Next Split Player", "splitnext", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, "Change the player shown on the right side of the split screen.", 1},
 };
 
-static const char* const stTabNames[] = {"INPUT", "GAMEPAD", "BASIC", "GAME", "CROSSHAIR", "HUD", "TEAM", "WEAPONS", "VIDEO", "SOUND", "SPECTATING", "STREAMING"};
+/* Cvars of the rows above that the cgame only registers when a map loads.
+   The menu registers them with the cgame's defaults, so before the first map
+   they show their value instead of "Select..." and a change is archived. */
+static const struct {
+    const char* name;
+    const char* value;
+} stLateCvars[] = {
+    {"cg_enemyWeaponBrightness", "1"},
+    {"ch_chatScale", "1"},
+    {"cg_lightFx", "0"},
+    {"cg_lavaSmoke", "0"},
+    {"cg_lavaBubbles", "1"},
+    {"cg_lavaLights", "1"},
+    {"cg_eventFxTeleport", "0"},
+    {"cg_eventFxImpacts", "0"},
+    {"cg_eventFxRail", "0"},
+    {"cg_eventFxLightning", "0"},
+    {"cg_eventFxJumpPad", "0"},
+};
+
+static const char* const stTabNames[] = {"INPUT", "GAMEPAD", "BASIC", "GAME", "CROSSHAIR", "HUD", "TEAM", "WEAPONS", "VIDEO", "SOUND", "SPECTATING", "STREAMING", "++"};
 
