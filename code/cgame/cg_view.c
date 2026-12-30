@@ -941,6 +941,7 @@ static int CG_CalcViewValues(void) {
     if (CG_DemoCameraActive()) {
         CG_DemoCamera();
     }
+    CG_ShockwaveShakeView(cg.refdefViewAngles);
 
     AnglesToAxis(cg.refdefViewAngles, cg.refdef.viewaxis);
 
@@ -1158,7 +1159,10 @@ static void CG_AutoAction(void) {
 }
 
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback) {
-    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000);
+    // a seek that prewarms the missile smoke walks the last seconds before
+    // its target in short steps: as quiet as any other seek
+    cg.seeking = demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000 ||
+                                  (cg_smoke.integer > 0 && trap_Cvar_VariableValue("cl_demoPrewarming") > 0.0f));
     cg.time = serverTime;
     cg.demoPlayback = demoPlayback;
 
@@ -1228,9 +1232,15 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     if (!cg.hyperspace) {
         CG_AddPacketEntities();
+        CG_SmokeAddInteractions();
         CG_AddMarks();
         CG_AddParticles();
+        CG_AddLavaFx();
+        CG_AddAmbientParticles();
         CG_AddLocalEntities();
+        CG_AddShockwaves();
+        CG_AddLightFx();
+        CG_EventFxProfileFrame();
     }
     CG_AddViewWeapon(&cg.predictedPlayerState);
 
