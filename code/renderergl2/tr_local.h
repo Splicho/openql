@@ -453,6 +453,7 @@ typedef struct shader_s {
 
     cullType_t cullType;
     qboolean polygonOffset;
+    qboolean softSprite; /* blended, no depth writes, not a decal: may fade into the scene (tr_softsprites.c) */
     qboolean noMipMaps;
     qboolean noPicMip;
 
@@ -703,6 +704,8 @@ typedef enum {
     UNIFORM_EFFECTRECT,
     UNIFORM_EFFECTPARAMS,
 
+    UNIFORM_SOFTDEPTHMAP,
+    UNIFORM_SOFTPARAMS,
     UNIFORM_AOMAP,
     UNIFORM_AOPARAMS,
 
@@ -871,6 +874,7 @@ typedef struct srfPoly_s {
     int fogIndex;
     int numVerts;
     polyVert_t* verts;
+    float softSize; /* main view only: > 0 for a camera facing quad that fades into the scene, its half size */
 } srfPoly_t;
 
 typedef struct srfFlare_s {
@@ -1377,6 +1381,7 @@ typedef struct {
     qboolean depthFill;
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
+    qboolean softSprites;    /* tr.softDepthImage holds this view's opaque depth: sprites fade into it */
     qboolean ssrFill;        /* the depth fill in progress is the material pass of the screen space reflections */
 
     GLsync frameFences[MAX_FRAME_FENCES];
@@ -1418,6 +1423,7 @@ typedef struct {
     image_t* sunRaysImage;
     image_t* renderDepthImage;
     image_t* waterDepthImage;
+    image_t* softDepthImage;
     image_t* pshadowMaps[MAX_DRAWN_PSHADOWS];
     image_t* screenScratchImage;
     image_t* textureScratchImage[2];
@@ -1440,6 +1446,7 @@ typedef struct {
     FBO_t* pshadowFbos[MAX_DRAWN_PSHADOWS];
     FBO_t* screenScratchFbo;
     FBO_t* waterDepthFbo;
+    FBO_t* softDepthFbo;
     FBO_t* textureScratchFbo[2];
     FBO_t* quarterFbo[2];
     FBO_t* calcLevelsFbo;
@@ -1966,6 +1973,8 @@ typedef struct shaderCommands_s {
     int numPasses;
     void (*currentStageIteratorFunc)(void);
     shaderStage_t** xstages;
+
+    float softSize; /* > 0: the batch is soft sprites of about this half size (tr_softsprites.c) */
 } shaderCommands_t;
 
 extern shaderCommands_t tess;
@@ -2312,6 +2321,20 @@ void R_WaterRefractionInit(void);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
+
+/* soft sprites (tr_softsprites.c) */
+#define SOFT_TMU 12 /* the opaque depth soft sprites read, bound again before each soft draw */
+extern cvar_t* r_softSprites;
+extern cvar_t* r_softSpritesScale;
+extern cvar_t* r_softSpritesStats;
+void R_SoftSpritesInit(void);
+void R_SoftSpritesShutdown(void);
+void R_SoftSpritesPolys(void);
+int RB_SoftSpritesOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_SoftSpritesMidScene(const drawSurf_t* blended, int numBlended);
+void RB_SoftSpritesEndView(void);
+float RB_SoftSpriteSize(const drawSurf_t* drawSurf, int entityNum, const shader_t* shader);
+void RB_SetSoftParams(shaderProgram_t* sp, const shaderStage_t* pStage);
 
 /* shock waves */
 extern cvar_t* r_shockwave;
