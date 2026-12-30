@@ -660,7 +660,9 @@ const void* RB_StretchPic(const void* data) {
     RB_SetGL2D();
 
     shader = cmd->shader;
-    if (shader != tess.shader) {
+    // RB_EndSurface leaves the shader set but disables vertex uploads. A
+    // matching HUD icon must start a new batch after a world or screen pass.
+    if (!tess.numIndexes || shader != tess.shader) {
         if (tess.numIndexes) {
             RB_EndSurface();
         }
@@ -968,6 +970,9 @@ const void* RB_DrawSurfs(const void* data) {
 
             // contact shadows for the main pass, main view only
             RB_ContactShadowPass(oldFbo);
+
+            // the material pass of the screen space reflections, main view only
+            RB_SsrMaterialPass(cmd->drawSurfs, cmd->numDrawSurfs, oldFbo);
         }
 
         FBO_Bind(oldFbo);
@@ -979,7 +984,22 @@ const void* RB_DrawSurfs(const void* data) {
     }
 
     if (!isShadowView) {
-        RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+        // missile smoke and liquid gore go over the opaque world and under
+        // what is blended, the blood first so the smoke covers it
+        int opaque = RB_SmokeOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
+
+        if (opaque < 0)
+            opaque = RB_FluidOpaqueSurfs(cmd->drawSurfs, cmd->numDrawSurfs);
+        if (opaque < 0) {
+            RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+        } else {
+            RB_RenderDrawSurfList(cmd->drawSurfs, opaque);
+            RB_FluidMidScene();
+            RB_SmokeMidScene();
+            RB_RenderDrawSurfList(cmd->drawSurfs + opaque, cmd->numDrawSurfs - opaque);
+        }
+
+        RB_WaterMask(cmd->drawSurfs, cmd->numDrawSurfs);
 
         RB_WaterMask(cmd->drawSurfs, cmd->numDrawSurfs);
 
@@ -1300,9 +1320,18 @@ const void* RB_PostProcess(const void* data) {
     srcBox[2] = backEnd.viewParms.viewportWidth;
     srcBox[3] = backEnd.viewParms.viewportHeight;
 
-    // Distance haze is scene-referred, so it lands before tone mapping.
+    // Reflections, missile smoke, sun shafts and distance haze are
+    // scene-referred, so they land before tone mapping: the reflections first,
+    // under the smoke, the haze last so it covers the others.
+    if (cmd) {
+        RB_Ssr(srcFbo, srcBox);
         // the indirect light of the next frame, from the lit surfaces alone
         RB_SsgiPost(srcFbo, srcBox);
+        RB_Smoke(srcFbo, srcBox);
+    }
+    RB_SunShafts(srcFbo, srcBox);
+    // Smoke over lava sits in the air like the sun shafts, under the haze.
+    RB_LavaSmoke(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
 
     // Temporal anti-aliasing: last of the scene-referred passes, so the
@@ -1337,6 +1366,11 @@ const void* RB_PostProcess(const void* data) {
     // below expect: they go through an 8 bit scratch target.
     RB_WaterRefraction(srcFbo, srcBox);
 
+    // Shock waves bend what was just refracted, and before the blur and
+    // depth of field so those soften their edges too.
+    RB_Shockwaves(srcFbo, srcBox);
+    RB_HeatHaze(srcFbo, srcBox);
+
     if (r_drawSunRays->integer)
         RB_SunRays(srcFbo, srcBox, srcFbo, srcBox);
 
@@ -1348,9 +1382,7 @@ const void* RB_PostProcess(const void* data) {
     RB_Dof(srcFbo, srcBox);
 
     // The film look grades the finished, display-referred image, so it goes last.
-    RB_Film(srcFbo, srcBox);
-
-    if (srcFbo != dstFbo)
+    if (!RB_Film(srcFbo, srcBox, dstFbo, dstBox) && srcFbo != dstFbo)
         FBO_FastBlit(srcFbo, srcBox, dstFbo, dstBox, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
 #if 0
