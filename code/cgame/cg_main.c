@@ -3677,7 +3677,6 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
 
     CG_InitMarkPolys();
 
-    CG_LavaFxInit();
     CG_AmbientInit();
     CG_LavaFxInit();
     CG_EventFxInit();

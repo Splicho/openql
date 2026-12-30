@@ -2668,10 +2668,6 @@ qboolean trap_GetEntityToken(char* buffer, int bufferSize);
 void CG_ClearParticles(void);
 void CG_AddParticles(void);
 
-// cg_lavafx.c
-void CG_LavaFxInit(void);
-void CG_AddLavaFx(void);
-
 //
 // cg_ambient.c
 //

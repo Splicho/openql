@@ -2000,7 +2000,6 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_localents.o \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
-  $(B)/$(BASEGAME)/cgame/cg_lavafx.o \
   $(B)/$(BASEGAME)/cgame/cg_smoke.o \
   $(B)/$(BASEGAME)/cgame/cg_ambient.o \
   $(B)/$(BASEGAME)/cgame/cg_lavafx.o \

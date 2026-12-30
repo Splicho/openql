@@ -1747,8 +1747,6 @@ void R_Init(void) {
     R_DofInit();
     R_WaterRefractionInit();
     R_CausticsInit();
-    R_HeatHazeInit();
-    R_LavaInit();
     R_SmokeInit();
     R_FluidInit();
     R_MarkInit();
