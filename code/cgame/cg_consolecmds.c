@@ -1040,6 +1040,7 @@ static consoleCommand_t commands[] = {
     {"shockwavetest", CG_ShockwaveTest_f},
     {"lightfxtest", CG_LightFxTest_f},
     {"lightfxstats", CG_LightFxStats_f},
+    {"lightfxclamp", CG_LightFxClamp_f},
     {"eventfxreload", CG_EventFxReload_f},
     {"eventfxlist", CG_EventFxList_f},
     {"eventfxtest", CG_EventFxTest_f},

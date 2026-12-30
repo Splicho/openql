@@ -434,6 +434,8 @@ static void ProjectDlightTexture(void) {
 
         GL_BindToTMU(tr.dlightImage, TB_COLORMAP);
 
+        RB_DlightShadowUniforms(sp, dl);
+
         if (dl->additive) {
             GL_State(GLS_ATEST_GT_0 | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
         } else {
@@ -666,6 +668,7 @@ static void ForwardDlight(void) {
     int l;
     qboolean scissored = qfalse;
     float radius;
+    shaderProgram_t* shadowed = NULL;  // the program last given a light's shadow
 
     int deformGen;
     vec5_t deformParams;
@@ -721,6 +724,10 @@ static void ForwardDlight(void) {
         backEnd.pc.c_lightallDraws++;
 
         GLSL_BindProgram(sp);
+
+        // r_dlightShadows: its shadow, if it has one
+        RB_DlightShadowUniforms(sp, dl);
+        shadowed = sp;
 
         // a dynamic light is direct light: no ambient occlusion
         RB_SetAoParams(sp, qfalse);
@@ -825,6 +832,10 @@ static void ForwardDlight(void) {
         backEnd.pc.c_totalIndexes += tess.numIndexes;
         backEnd.pc.c_dlightIndexes += tess.numIndexes;
         backEnd.pc.c_dlightVertexes += tess.numVertexes;
+    }
+    // the same program lights models with the light grid: no shadow lookup there
+    if (shadowed) {
+        RB_DlightShadowUniforms(shadowed, NULL);
     }
     if (scissored) {
         RB_DlightScissorEnd();

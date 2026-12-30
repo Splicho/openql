@@ -1115,6 +1115,9 @@ The film look, depth of field, water refraction, shock waves and heat haze each 
 finished scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
+    if (r_dlightVolumetric && r_dlightVolumetric->integer) {
+        return qtrue;
+    }
     return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_shockwave->integer || r_heatHaze->integer || r_ao->integer;
 }
 
@@ -1296,6 +1299,7 @@ void R_Register(void) {
     r_showImages = ri.Cvar_Get("r_showImages", "0", CVAR_TEMP);
 
     r_debugLight = ri.Cvar_Get("r_debuglight", "0", CVAR_TEMP);
+    R_DlightShadowsRegister();
     r_debugSort = ri.Cvar_Get("r_debugSort", "0", CVAR_CHEAT);
     r_printShaders = ri.Cvar_Get("r_printShaders", "0", 0);
     r_saveFontData = ri.Cvar_Get("r_saveFontData", "0", 0);
@@ -1462,6 +1466,7 @@ void R_Init(void) {
     R_ShockwaveInit();
     R_HeatHazeInit();
     R_SunShaftsInit();
+    R_DlightVolumetricInit();
     R_SsrInit();
     R_LavaInit();
 
@@ -1523,6 +1528,7 @@ void RE_Shutdown(qboolean destroyWindow) {
         R_ShockwaveShutdown();
         R_HeatHazeShutdown();
         R_SunShaftsShutdown();
+        R_DlightVolumetricShutdown();
         R_SsrShutdown();
         R_LavaShutdown();
         R_AoShutdown();
