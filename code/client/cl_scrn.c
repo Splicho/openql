@@ -374,7 +374,19 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame) {
                 VM_Call(uivm, UI_DRAW_CONNECT_SCREEN, qtrue);
                 break;
             case CA_ACTIVE:
+                if (CL_DemoFastSeeking()) {
+                    CL_DemoDrawSeekFrame();
+                    break;
+                }
                 CL_CGameRendering(stereoFrame);
+                // a smoke prewarm frame that only simulates draws nothing, so
+                // it is not shown: but for the seek's line of text now and then
+                if (CL_DemoPrewarmSimulating()) {
+                    if (CL_DemoSeekFrame()) {
+                        CL_DemoDrawSeekFrame();
+                    }
+                    break;
+                }
                 SCR_DrawDemoRecording();
                 break;
         }
@@ -417,6 +429,12 @@ void SCR_UpdateScreen(void) {
     recursive = 1;
 
     SCR_UpdateBrowserActive();
+
+    // a fast demo seek on its way: no frame but a line of text now and then
+    if (CL_DemoFastSeeking() && !CL_DemoSeekFrame()) {
+        recursive = 0;
+        return;
+    }
 
     if (uivm || com_dedicated->integer) {
         int in_anaglyphMode = Cvar_VariableIntegerValue("r_anaglyphMode");

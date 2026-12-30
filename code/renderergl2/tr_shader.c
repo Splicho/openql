@@ -2057,6 +2057,11 @@ static void FixRenderCommandList(int newShader) {
                     curCmd = (const void*)(vf_cmd + 1);
                     break;
                 }
+                case RC_VIDEOACCUM: {
+                    const videoAccumCommand_t* va_cmd = (const videoAccumCommand_t*)curCmd;
+                    curCmd = (const void*)(va_cmd + 1);
+                    break;
+                }
                 case RC_COLORMASK: {
                     const colorMaskCommand_t* cm_cmd = (const colorMaskCommand_t*)curCmd;
                     curCmd = (const void*)(cm_cmd + 1);
@@ -2075,6 +2080,11 @@ static void FixRenderCommandList(int newShader) {
                 case RC_POSTPROCESS: {
                     const postProcessCommand_t* pp_cmd = (const postProcessCommand_t*)curCmd;
                     curCmd = (const void*)(pp_cmd + 1);
+                    break;
+                }
+                case RC_SMOKE_SIMULATE: {
+                    const smokeSimulateCommand_t* ss_cmd = (const smokeSimulateCommand_t*)curCmd;
+                    curCmd = (const void*)(ss_cmd + 1);
                     break;
                 }
                 case RC_EXPORT_CUBEMAPS: {

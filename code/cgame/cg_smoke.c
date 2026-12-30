@@ -196,3 +196,127 @@ void CG_SmokeRail(const vec3_t start, const vec3_t end) {
         return;
     CG_SmokeMover(0, SMOKE_EVENT_RAIL, start, end, NULL, NULL, 8.0f, WP_RAILGUN);
 }
+
+enum {
+    SHOT_KIND_SHOTGUN = 1,
+    SHOT_KIND_MACHINEGUN,
+    SHOT_KIND_HEAVY
+};
+
+#define SHOT_VIEW 0x100
+
+// Last drawn origin of each gun, in third person and first person.
+static struct {
+    int time;
+    vec3_t origin;
+} cg_shotOrigins[MAX_CLIENTS][2];
+
+void CG_RecordShotOrigin(int client, const refEntity_t* gun, const refEntity_t* barrel, int weapon, qboolean view) {
+    const refEntity_t* frame = gun;
+    vec3_t local, origin;
+    int slot = view ? 1 : 0;
+
+    if (cg_shotSmoke.value <= 0.0f || CG_SmokeMode() <= 0 || client < 0 || client >= MAX_CLIENTS ||
+        (!view && (gun->renderfx & RF_THIRD_PERSON)))
+        return;
+
+    switch (weapon) {
+        case WP_SHOTGUN:
+            VectorSet(local, 18.6f, -0.335f, 2.25f);
+            break;
+        case WP_MACHINEGUN:
+            VectorSet(local, 24.9f, -0.31f, 0.17f);
+            break;
+        case WP_HMG:
+            VectorSet(local, 20.4f, -0.03f, 0.73f);
+            break;
+        case WP_CHAINGUN: {
+            float bestUp = -2.0f;
+            int k;
+            if (!barrel)
+                return;
+            frame = barrel;
+            VectorSet(local, 12.9f, 0.0f, 2.0f);
+            // The six rotating barrels contribute the origin of the uppermost one.
+            for (k = 0; k < 6; k++) {
+                float angle = k * 2.0f * M_PI / 6;
+                float y = sin(angle), z = cos(angle);
+                float up = y * DotProduct(barrel->axis[1], gun->axis[2]) + z * DotProduct(barrel->axis[2], gun->axis[2]);
+                if (up > bestUp) {
+                    bestUp = up;
+                    VectorSet(local, 12.9f, y * 2.0f, z * 2.0f);
+                }
+            }
+            break;
+        }
+        default:
+            return;
+    }
+
+    VectorMA(frame->origin, local[0], frame->axis[0], origin);
+    VectorMA(origin, local[1], frame->axis[1], origin);
+    VectorMA(origin, local[2], frame->axis[2], cg_shotOrigins[client][slot].origin);
+    cg_shotOrigins[client][slot].time = cg.time;
+}
+
+/*
+Where a shot of this entity left its gun: the opening of the gun as it is
+drawn (the first person one when the camera is in that player), else the
+point the game fires from.
+*/
+static void CG_ShotStart(int entityNum, const vec3_t fallback, vec3_t start, qboolean *view) {
+    int slot;
+
+    *view = qfalse;
+    VectorCopy(fallback, start);
+    if (entityNum < 0 || entityNum >= MAX_CLIENTS)
+        return;
+    *view = entityNum == cg.snap->ps.clientNum && !cg.renderingThirdPerson;
+    slot = *view ? 1 : 0;
+    if (cg_shotOrigins[entityNum][slot].time && cg.time - cg_shotOrigins[entityNum][slot].time >= 0 &&
+        cg.time - cg_shotOrigins[entityNum][slot].time < 250)
+        VectorCopy(cg_shotOrigins[entityNum][slot].origin, start);
+}
+
+/*
+A shot's smoke trail: from the gun of entityNum (or from 'from' when its gun
+is not known) to where it hit.
+*/
+void CG_ShotSmoke(int entityNum, int weapon, const vec3_t from, const vec3_t end) {
+    refEntity_t re;
+    vec3_t start;
+    qboolean view;
+    int kind;
+    static int serial;
+
+    if (cg_shotSmoke.value <= 0.0f || CG_SmokeMode() <= 0)
+        return;
+    switch (weapon) {
+        case WP_SHOTGUN:
+            kind = SHOT_KIND_SHOTGUN;
+            break;
+        case WP_MACHINEGUN:
+            kind = SHOT_KIND_MACHINEGUN;
+            break;
+        case WP_HMG:
+        case WP_CHAINGUN:
+            kind = SHOT_KIND_HEAVY;
+            break;
+        default:
+            return;
+    }
+    CG_ShotStart(entityNum, from, start, &view);
+    if (Distance(start, end) < 8.0f)
+        return;
+
+    memset(&re, 0, sizeof(re));
+    re.reType = RT_SMOKE;
+    VectorCopy(start, re.origin);
+    VectorCopy(end, re.oldorigin);
+    re.radius = Com_Clamp(0.0f, 2.0f, cg_shotSmoke.value);
+    re.frame = cg.time;
+    re.oldframe = kind | (view ? SHOT_VIEW : 0);
+    re.skinNum = (++serial) & 0xFFFF;
+    re.hModel = SMOKE_SHOT;
+    trap_R_AddRefEntityToScene(&re);
+}
