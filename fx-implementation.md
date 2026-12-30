@@ -43,6 +43,92 @@ If the reader needs the original failure analysis, sections 9-10 are retained be
 
 ---
 
+## Water caustics, r_caustics (FX-37)
+
+`r_caustics` 0 off (default), 1 always, 2 only while a demo plays. Rippling
+light on what is under water, and thrown back onto the walls just above it.
+Code: `code/renderergl2/tr_caustics.c`, `glsl/caustics_vp.glsl`,
+`glsl/caustics_fp.glsl`.
+
+**Where the water is.** `R_CausticsWorld` (called by `RE_LoadWorldMap`) reads
+the water brushes of the BSP: water contents, not lava or slime, boxes from
+the six axial sides. Each box keeps:
+
+- the height of the real surface over it: a box whose top is the bottom of
+  another water box takes that box's surface, and is not "exposed";
+- a tint: the most colourful stage texture of the visible water shader on its
+  sides, at full brightness, then halfway back to white.
+
+`r_causticsDebug 1` lists the boxes at map load.
+
+**How it is drawn: a lit pass, not a screen-space one.** Between the last
+opaque surface and the first blended one of the main view
+(`RB_RenderSurfsWithCaustics` in `tr_backend.c`), `RB_CausticsPass` picks the
+opaque surfaces whose box reaches one of the 16 nearest water boxes in the
+frustum, and draws them again with the caustic program:
+
+- depth tested `LEQUAL` against what is there, with polygon offset (as the
+  SSR material pass), no depth write, alpha untouched;
+- blended `dst * (caustic + 1 - mean)`: the lines brighten, the gaps darken
+  by as much on average, so the surface keeps its brightness.
+
+Why this and not a screen-space pass over depth plus the water mask:
+
+- **Fairness.** Only pixels already on screen change, so nothing hidden can
+  show. A player under water gets caustics as light on its visible pixels.
+- **Order.** The pass sits under the water surface, decals, smoke and
+  sprites. A screen-space pass would add light over sprites in front of the
+  water.
+- **Depth.** Where the water writes depth, the depth buffer holds the water
+  surface, not the floor.
+- **MSAA.** It resolves like any other surface.
+- **Exact inputs.** World position and normal come from the vertices, and
+  the surface's lightmap is at hand for the shadow test.
+
+The cost is one more draw for each surface near water, and nothing when no
+water box is in view.
+
+**Which surfaces.** Faces and triangle soups now carry their box in
+`srfBspSurface_t.cullBounds`, copied at load; before, only patches filled
+it. Edge-chip surfaces carry one too. Models use their origin plus the frame
+radius. In the band above the water, a flat face counts only if it can catch
+reflected light: not a floor, and turned towards the water or hanging over
+it. Alpha-tested shaders are skipped, because the pass has no alpha test.
+
+**The pattern.**
+
+- `R_CreateCausticsImage` builds `*caustics` at start: a 256² tileable net
+  made from the borders of a Voronoi diagram (6×6 jittered cells on a torus,
+  the lookup warped by whole-period sines). Brightness is
+  `exp(-(F2-F1)·6/0.16)`.
+- The shader samples two layers drifting apart, combined with `min()`. Each
+  layer gets three taps for a colour fringe, which widens with depth.
+- Under water, the net is projected from the water plane along a refracted
+  light that drifts sideways with depth and towards walls, so the net runs
+  down walls stretched rather than in streaks. Models keep only the common
+  drift: their normals turn within a few units, and the drift towards the
+  normal squeezed the net into thin stripes (a player's legs and arms, a
+  skull on the floor of a pool). That covers entities (lit by the light
+  grid) and `misc_model` geometry baked into the world, taken to be the
+  world's vertex lit triangle soups; the pass draws those apart from the
+  rest so that the shader can tell them.
+- Above water, it becomes softer horizontal bands up to `r_causticsAbove`.
+- **Weights.** Strength falls off as `exp(-depth / r_causticsDepth)`,
+  ramps in over the first few units under the surface, and fades out over
+  the second half of `r_causticsDistance` and under fog. Floors get full
+  strength, walls about half, ceilings little.
+- **Shadow proxy.** The luminance of the lightmap gates the effect
+  (`smoothstep(0.04, 0.22)`). Surfaces without a lightmap use the vertex
+  light, and models use the light grid. `r_causticsShadow` sets how strong
+  the gate is.
+
+**Cvars.** `r_causticsIntensity` 1, `r_causticsScale` 160 (tile size in
+units), `r_causticsSpeed` 1, `r_causticsDepth` 384, `r_causticsAbove` 48,
+`r_causticsDistance` 1536, `r_causticsShadow` 1. Debug: `r_causticsDebug` 2
+shows the masks (red under water, green above, blue shadow test, black drawn
+with no caustic), 3 lists the surfaces the boxes reach for one frame;
+`r_causticsProfile N` prints the GPU time of the pass.
+
 ## Liquid gore (FX-17)
 
 `cg_goreQuality 1` (default, for play) or `2` (video capture) with `cg_gore >= 1`
@@ -1110,3 +1196,33 @@ The port currently has:
 - asset aliases for the user's `madir.fx`
 
 It does **not** yet have a faithful Wolfcam local-entity/emitter lifecycle. That is where the remaining visual differences and missing blood/physics behavior come from. Porting `CG_Add_FX_Emitted()` exactly is the correct next move; further renderer or hook tweaks will not compensate for it.
+
+## FX-58: edge chips over the sky, and the audit that catches it
+
+Bug (live, CA, `r_edgeChip 1`): large streaked or smeared patches where the sky should be. Cause: the FX-43 inner
+hulls (`r_edgeChipSafety 1`) were built in every solid brush near a chipped stretch, sky brushes included. The sky is
+drawn at infinity, so nothing at a sky side hides what is inside the brush: the hull, 0.25 units in, covered the
+sky, drawn with a neighbouring wall's surface whose texture was projected straight onto hull sides across its
+plane (one texel row smeared along them: the streaks).
+
+Fix (`tr_edgechip.c`, `EC_BrushLook`/`EC_HullOk`): a brush gets a hull only when its sides hide it (no sky side,
+nothing seen through: blended, alpha tested, portal, translucent; a brush of nodraw sides only when none of its
+sides is open to the map). A stretch on a brush that cannot hold a hull, or on one of its planes, stays plain.
+The other safety nets had the same fault (found by the audit below): a V under the edge of a brush thinner than
+the V stood in the open, a sunk face could sit in a brush with a sky side. Every net and hull triangle is now kept
+only when its corners and centre are each inside a brush that can hide it (`EC_NetTriHidden`, 0.1 unit slack).
+Hull sides and Vs are textured after turning them onto their surface's plane, from one triangle of the surface
+(`EC_HullSample`), so their mapping is an undistorted copy of the face's, never degenerate.
+
+**Audit** (`r_edgeChipDebug 16`, latched, load time): every triangle the chips added or rebuilt (cut faces,
+chamfers, sunk faces, Vs, hulls) is checked for
+- `uv` (chamfers, Vs, hulls): texture scale stretched or squeezed more than 3x against its surface's own over
+  more than 16 units (a chamfer's few projected units do not count);
+- `outside` (all but cut faces): its centre in no solid brush (0.1 unit tolerance), i.e. past the brush it came from;
+- `unhidden` (all but cut faces): its centre only in brushes that cannot hide it (sky, see-through, exposed nodraw).
+
+Cut faces are pieces of the map's own faces in place, sunk faces copies of them with their texture: what they
+could flag is the map's own (faces of nonsolid brushes, unevenly mapped surfaces), so they are left out of `uv`,
+and cut faces out of `outside`. It prints `edgechip audit: <map>: N triangles checked; uv U, outside O, unhidden H | ...` (per kind), plus the
+first 24 offenders with their position and shader. `r_edgeChipDebug 48` (16 + 32) builds the hulls and safety
+nets as before FX-58, so the audit can be checked to still find them.

@@ -2616,6 +2616,7 @@ void R_CreateBuiltinImages(void) {
 
     R_CreateDlightImage();
     R_CreateFogImage();
+    tr.causticsImage = R_CreateCausticsImage();
 
     if (glRefConfig.framebufferObject) {
         int width, height, hdrFormat, rgbFormat;

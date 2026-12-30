@@ -762,6 +762,8 @@ typedef struct {
     int soundBufferDelay[MAX_SOUNDBUFFER];
     qboolean soundBufferLocked;
     qboolean seeking;
+    qboolean seekStep;   // inside CG_DemoSeekStep: no event is played
+    qboolean prewarmSimulate;   // a smoke prewarm frame that only simulates: the scene goes as RDF_SIMULATE, no 2D
     int joinMenuCloseTime;
 
     int voiceChatTime;
@@ -1966,6 +1968,7 @@ extern vmCvar_t cg_rocketStyle;
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
 extern vmCvar_t cg_smoke_SG;
 extern vmCvar_t cg_smoke;
+extern vmCvar_t cg_shotSmoke;
 extern vmCvar_t cg_specFov;
 extern vmCvar_t cg_switchOnEmpty;
 extern vmCvar_t cg_switchToEmpty;
@@ -2410,6 +2413,9 @@ localEntity_t* CG_MakeExplosion(vec3_t origin, vec3_t dir, qhandle_t hModel, qha
 
 void CG_ProcessSnapshots(void);
 void CG_DemoRewind(int snapshotNum, int serverCommandSequence);
+void CG_DemoSeekStep(int serverTime);
+void CG_DemoState_f(void);
+qboolean CG_PlayerUsesEnemyColors(int clientNum);
 
 void CG_LoadingString(const char* s);
 void CG_LoadingItem(int itemNum);
@@ -2696,7 +2702,8 @@ typedef enum {
     SMOKE_MOVER_PLAYER = 3,
     SMOKE_MOVER_MISSILE = 4,
     SMOKE_EVENT_EXPLOSION = 5,
-    SMOKE_EVENT_RAIL = 6
+    SMOKE_EVENT_RAIL = 6,
+    SMOKE_SHOT = 8
 } smokeTrailType_t;
 
 int CG_SmokeMode(void);
@@ -2704,5 +2711,7 @@ void CG_SmokeTrailPuff(const vec3_t origin, const vec3_t velocity, int time, int
 void CG_SmokeAddInteractions(void);
 void CG_SmokeExplosion(int weapon, const vec3_t origin);
 void CG_SmokeRail(const vec3_t start, const vec3_t end);
+void CG_RecordShotOrigin(int client, const refEntity_t* gun, const refEntity_t* barrel, int weapon, qboolean view);
+void CG_ShotSmoke(int entityNum, int weapon, const vec3_t from, const vec3_t end);
 
 #endif // CG_LOCAL_H

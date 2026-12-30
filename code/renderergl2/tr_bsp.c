@@ -2363,6 +2363,7 @@ void RE_LoadWorldMap(const char* name) {
         void* v;
     } buffer;
     byte* startMarker;
+    int fileLen;
 
     if (tr.worldMapLoaded) {
         ri.Error(ERR_DROP, "ERROR: attempted to redundantly load world map");
@@ -2387,7 +2388,7 @@ void RE_LoadWorldMap(const char* name) {
 
     tr.worldMapLoaded = qtrue;
 
-    ri.FS_ReadFile(name, &buffer.v);
+    fileLen = ri.FS_ReadFile(name, &buffer.v);
     if (!buffer.b) {
         ri.Error(ERR_DROP, "RE_LoadWorldMap: %s not found", name);
     }
@@ -2431,6 +2432,11 @@ void RE_LoadWorldMap(const char* name) {
     R_LoadAdvertisements(&header->lumps[LUMP_ADVERTISEMENTS]);
 
     R_CalcVertexLightDirs();
+
+    R_EdgeChipWorld(&s_worldData, fileBase, fileLen, header);
+
+    // r_caustics: the water brushes
+    R_CausticsWorld(&s_worldData, fileBase, header);
 
     if (0) {
         world_t* w;
