@@ -80,6 +80,12 @@ typedef struct dlight_s {
 
     vec3_t transformed;
     int additive;
+
+    // r_dlightShadows (tr_dlightshadow.c): the light's place in the shadow
+    // atlas, -1 without a shadow, and which of its six faces were drawn
+    int shadowSlot;
+    int shadowFaces;
+    float shadowNear, shadowFar;  // the depth range its faces were drawn with
 } dlight_t;
 
 // A shock wave the game wants bent into the view: see RT_SHOCKWAVE.
@@ -90,8 +96,30 @@ typedef struct {
     float radius;   // ring radius now, world units
     float width;    // ring thickness, world units
     float strength; // 0 to 1, already faded
-    int kind;       // 0 ring, 1 heat shimmer
+    int kind;       // 0 ring, 1 heat shimmer, 2 rail shock cone, 3 rail tear
+    // kinds 2 and 3 run along a line, origin to end (cg_railStyle 3 and 6)
+    vec3_t end;
+    float front;    // cone: where its tip is along the line, 0 to 1 and past;
+                    // tear: how much of it is still open, 0 to 1 from the middle
+    vec3_t tint;    // tear: the colour of its glowing edges
 } shockwave_t;
+
+// A plasma bolt the game wants drawn in screen space: see RT_PLASMA, tr_plasma.c.
+#define MAX_PLASMABOLTS 64
+
+typedef struct {
+    vec3_t origin;
+    vec3_t stretch;  // direction of flight times how much it stretches
+    vec3_t normal;   // surface normal at an impact
+    float radius;
+    float age;       // seconds, game time (since the impact for an impact)
+    float lens;      // 0 to 2, already faded
+    float wobble;
+    float seed;      // 0 to 1
+    float color[3];
+    int style;       // 0 goo, 1 star, 2 jelly, 3 mercury, 4 void
+    int impact;
+} plasmaBolt_t;
 
 // A box of hot air over lava (RT_SHOCKWAVE, frame 2): see tr_heathaze.c.
 #define MAX_HEATVOLUMES 16
@@ -443,6 +471,7 @@ typedef struct shader_s {
     int contentFlags;
 
     qboolean entityMergable;
+    qboolean spriteMergable;  // sprites of different entities may share a draw (no per-entity stage input)
 
     qboolean isSky;
     skyParms_t sky;
@@ -453,6 +482,7 @@ typedef struct shader_s {
 
     cullType_t cullType;
     qboolean polygonOffset;
+    qboolean softSprite; /* blended, no depth writes, not a decal: may fade into the scene (tr_softsprites.c) */
     qboolean noMipMaps;
     qboolean noPicMip;
 
@@ -703,6 +733,12 @@ typedef enum {
     UNIFORM_EFFECTRECT,
     UNIFORM_EFFECTPARAMS,
 
+    UNIFORM_SOFTDEPTHMAP,
+    UNIFORM_SOFTPARAMS,
+    UNIFORM_DSHADOWMAP,
+    UNIFORM_DSHADOWINFO0,
+    UNIFORM_DSHADOWINFO1,
+    UNIFORM_DSHADOWINFO2,
     UNIFORM_AOMAP,
     UNIFORM_AOPARAMS,
 
@@ -768,6 +804,12 @@ typedef struct {
 
     int numShockwaves;
     shockwave_t shockwaves[MAX_SHOCKWAVES];
+    int numPlasmaBolts;
+    plasmaBolt_t plasmaBolts[MAX_PLASMABOLTS];
+
+    // energy beam segments of this scene, in the tr_beamfx.c pool
+    int firstBeamFx;
+    int numBeamFx;
 
     int numHeatVolumes;
     heatVolume_t heatVolumes[MAX_HEATVOLUMES];
@@ -807,7 +849,8 @@ typedef enum {
     VPF_ORTHOGRAPHIC = 0x10,
     VPF_USESUNLIGHT = 0x20,
     VPF_FARPLANEFRUSTUM = 0x40,
-    VPF_NOCUBEMAPS = 0x80
+    VPF_NOCUBEMAPS = 0x80,
+    VPF_DLIGHTSHADOW = 0x100  // a face of a dynamic light's shadow (r_dlightShadows)
 } viewParmFlags_t;
 
 typedef struct {
@@ -829,8 +872,14 @@ typedef struct {
     cplane_t frustum[5];
     vec3_t visBounds[2];
     float zFar;
-    float zNear;
+    float zNear;  // > 0: the near plane of this view instead of r_znear
     stereoFrame_t stereoFrame;
+    // r_dlightShadows: the light this view is a face of (an index in the
+    // refdef's dlights), and 1 on the first and 2 on the last face of the
+    // frame's shadow pass (its GPU timer)
+    int dlightShadowLight;
+    int dlightShadowMark;
+
 } viewParms_t;
 
 typedef byte color4ub_t[4];
@@ -871,6 +920,7 @@ typedef struct srfPoly_s {
     int fogIndex;
     int numVerts;
     polyVert_t* verts;
+    float softSize; /* main view only: > 0 for a camera facing quad that fades into the scene, its half size */
 } srfPoly_t;
 
 typedef struct srfFlare_s {
@@ -1377,10 +1427,13 @@ typedef struct {
     qboolean depthFill;
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
+    qboolean softSprites;    /* tr.softDepthImage holds this view's opaque depth: sprites fade into it */
     qboolean ssrFill;        /* the depth fill in progress is the material pass of the screen space reflections */
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
+
+    qboolean videoAccumReady; /* screenScratchFbo holds the motion blurred video frame to capture */
 } backEndState_t;
 
 typedef struct {
@@ -1418,6 +1471,7 @@ typedef struct {
     image_t* sunRaysImage;
     image_t* renderDepthImage;
     image_t* waterDepthImage;
+    image_t* softDepthImage;
     image_t* pshadowMaps[MAX_DRAWN_PSHADOWS];
     image_t* screenScratchImage;
     image_t* textureScratchImage[2];
@@ -1426,6 +1480,7 @@ typedef struct {
     image_t* targetLevelsImage;
     image_t* fixedLevelsImage;
     image_t* sunShadowDepthImage[4];
+    image_t* dlightShadowImage;  // r_dlightShadows: the depth atlas of the lights' cube faces
     image_t* screenShadowImage;
     image_t* screenSsaoImage;
     image_t* hdrDepthImage;
@@ -1438,8 +1493,16 @@ typedef struct {
     FBO_t* sunRaysFbo;
     FBO_t* depthFbo;
     FBO_t* pshadowFbos[MAX_DRAWN_PSHADOWS];
+    FBO_t* dlightShadowFbo;
     FBO_t* screenScratchFbo;
+    image_t* videoAccumImage; /* motion blur sum of video sub-frames, created on first use */
+    FBO_t* videoAccumFbo;
+    image_t* videoYuvImage; /* a video frame packed as I420 bytes, 4 per texel; created on first use */
+    FBO_t* videoYuvFbo;
+    shaderProgram_t videoYuvShader;
+    qboolean videoYuvTried; /* the shader and target were made (or failed) once */
     FBO_t* waterDepthFbo;
+    FBO_t* softDepthFbo;
     FBO_t* textureScratchFbo[2];
     FBO_t* quarterFbo[2];
     FBO_t* calcLevelsFbo;
@@ -1494,6 +1557,7 @@ typedef struct {
     shaderProgram_t dofShader;
     shaderProgram_t refractShader;
     shaderProgram_t shockwaveShader;
+    shaderProgram_t plasmaShader;
     shaderProgram_t heatHazeShader;
     shaderProgram_t lavaSmokeShader;
     shaderProgram_t depthBlurShader[4];
@@ -1532,6 +1596,12 @@ typedef struct {
 
     frontEndCounters_t pc;
     int frontEndMsec;
+
+    // this frame so far: a scene that only simulated (RDF_SIMULATE), and
+    // anything really drawn (a scene, 2D); a frame with the first and not
+    // the second is not presented
+    qboolean frameSimulated;
+    qboolean frameDrawn;
 
     model_t* models[MAX_MOD_KNOWN];
     int numModels;
@@ -1577,6 +1647,7 @@ extern cvar_t* r_flareCoeff;
 extern cvar_t* r_railWidth;
 extern cvar_t* r_railCoreWidth;
 extern cvar_t* r_railSegmentLength;
+extern cvar_t* r_mergeSprites;
 
 extern cvar_t* r_ignore;
 extern cvar_t* r_verbose;
@@ -1598,6 +1669,7 @@ extern cvar_t* r_teleporterFlash;
 extern cvar_t* r_drawSun;
 extern cvar_t* r_dynamiclight;
 extern cvar_t* r_dlightBacks;
+extern cvar_t* r_dlightModelMax;  // ceiling of the dynamic light on models (FX-55)
 
 extern cvar_t* r_norefresh;
 extern cvar_t* r_drawentities;
@@ -1628,6 +1700,7 @@ extern cvar_t* r_picmip;
 extern cvar_t* r_picmipExplosions;
 extern cvar_t* r_finish;
 extern cvar_t* r_maxQueuedFrames;
+extern cvar_t* r_videoReadbackBuffers;
 extern cvar_t* r_textureMode;
 extern cvar_t* r_offsetFactor;
 extern cvar_t* r_offsetUnits;
@@ -1829,6 +1902,10 @@ int R_CullPointAndRadius(const vec3_t origin, float radius);
 int R_CullLocalPointAndRadius(const vec3_t origin, float radius);
 
 void R_SetupProjection(viewParms_t* dest, float zProj, float zFar, qboolean computeFrustum);
+void R_SetupProjectionZ(viewParms_t* dest);
+void R_RotateForViewer(void);
+void R_AddEntitySurface(int entityNum);
+void R_AddEntitySurfaces(void);
 void R_RotateForEntity(const trRefEntity_t* ent, const viewParms_t* viewParms, orientationr_t* or);
 
 void GL_BindToTMU(image_t* image, int tmu);
@@ -1917,6 +1994,29 @@ skin_t* R_GetSkinByHandle(qhandle_t hSkin);
 int R_ComputeLOD(trRefEntity_t* ent);
 
 const void* RB_TakeVideoFrameCmd(const void* data);
+const void* RB_AccumulateVideoFrameCmd(const void* data);
+qboolean RE_AccumulateVideoFrame(int subFrame, int numSubFrames, float weight);
+void RE_CaptureVideoFrame(int width, int height, byte* captureBuffer, byte* encodeBuffer, int format);
+void RE_FlushVideoFrames(void);
+void R_VideoReadbackShutdown(void);
+qboolean RB_VideoYuvConvert(int width, int height);
+
+/*
+bt709 limited range RGB -> Y'CbCr in 1/32768 units: the integer arithmetic of
+ffmpeg's swscale for bgr24 -> yuv420p (scale=out_color_matrix=bt709:
+out_range=tv), checked byte for byte against ffmpeg 9. Y = (KY . rgb >> 15) + 16;
+U and V use the floored 2x2 average of each channel: (K . rgb >> 15) + 128.
+*/
+#define VIDEO_KY_R 5983
+#define VIDEO_KY_G 20127
+#define VIDEO_KY_B 2032
+#define VIDEO_KU_R (-3298)
+#define VIDEO_KU_G (-11094)
+#define VIDEO_KU_B 14392
+#define VIDEO_KV_R 14392
+#define VIDEO_KV_G (-13073)
+#define VIDEO_KV_B (-1320)
+qboolean GLSL_InitVideoYuvShader(void);
 
 shader_t* R_FindShader(const char* name, int lightmapIndex, qboolean mipRawImage);
 shader_t* R_FindShaderEx(const char* name, int lightmapIndex, qboolean mipRawImage, int realLightmapIndex);
@@ -1966,6 +2066,8 @@ typedef struct shaderCommands_s {
     int numPasses;
     void (*currentStageIteratorFunc)(void);
     shaderStage_t** xstages;
+
+    float softSize; /* > 0: the batch is soft sprites of about this half size (tr_softsprites.c) */
 } shaderCommands_t;
 
 extern shaderCommands_t tess;
@@ -2151,6 +2253,7 @@ typedef struct {
 
 typedef struct {
     int commandId;
+    qboolean present;   // qfalse: a frame that only simulated (RDF_SIMULATE) and drew nothing
 } swapBuffersCommand_t;
 
 typedef struct {
@@ -2193,7 +2296,16 @@ typedef struct {
     byte* captureBuffer;
     byte* encodeBuffer;
     qboolean motionJpeg;
+    int format;     /* VIDEOFRAME_BGR or VIDEOFRAME_I420 */
+    qboolean async; /* through the pixel buffer ring: handed over a few frames later */
 } videoFrameCommand_t;
+
+typedef struct {
+    int commandId;
+    int subFrame;
+    int numSubFrames;
+    float weight;
+} videoAccumCommand_t;
 
 typedef struct {
     int commandId;
@@ -2221,6 +2333,10 @@ typedef struct {
     int commandId;
 } exportCubemapsCommand_t;
 
+typedef struct {
+    int commandId;
+} smokeSimulateCommand_t;
+
 typedef enum {
     RC_END_OF_LIST,
     RC_SET_COLOR,
@@ -2234,9 +2350,11 @@ typedef enum {
     RC_CLEARDEPTH,
     RC_CAPSHADOWMAP,
     RC_POSTPROCESS,
+    RC_SMOKE_SIMULATE,
     RC_EXPORT_CUBEMAPS,
     RC_BLOOM_SCENE,
-    RC_BLOOM
+    RC_BLOOM,
+    RC_VIDEOACCUM
 } renderCommand_t;
 
 typedef struct {
@@ -2286,6 +2404,8 @@ void R_SmokeBeginScene(const trRefdef_t* refdef);
 void RB_Smoke(FBO_t* fbo, ivec4_t box);
 int RB_SmokeOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_SmokeMidScene(void);
+void R_AddSmokeSimulateCmd(void);
+const void* RB_SmokeSimulate(const void* data);
 qboolean R_SmokeLightGrid(GLuint tex[3], vec3_t scale, vec3_t offset);
 
 // tr_fluid.c
@@ -2312,6 +2432,20 @@ void R_WaterRefractionInit(void);
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
+
+/* soft sprites (tr_softsprites.c) */
+#define SOFT_TMU 12 /* the opaque depth soft sprites read, bound again before each soft draw */
+extern cvar_t* r_softSprites;
+extern cvar_t* r_softSpritesScale;
+extern cvar_t* r_softSpritesStats;
+void R_SoftSpritesInit(void);
+void R_SoftSpritesShutdown(void);
+void R_SoftSpritesPolys(void);
+int RB_SoftSpritesOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_SoftSpritesMidScene(const drawSurf_t* blended, int numBlended);
+void RB_SoftSpritesEndView(void);
+float RB_SoftSpriteSize(const drawSurf_t* drawSurf, int entityNum, const shader_t* shader);
+void RB_SetSoftParams(shaderProgram_t* sp, const shaderStage_t* pStage);
 
 /* shock waves */
 extern cvar_t* r_shockwave;
@@ -2364,6 +2498,62 @@ void R_LavaInit(void);
 void R_LavaShutdown(void);
 int R_LavaMode(void);
 qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
+
+/* energy beams, the newer lightning gun styles (tr_beamfx.c) */
+extern cvar_t* r_beamFx;
+void R_BeamFxInit(void);
+void R_BeamFxShutdown(void);
+void R_AddBeamFx(const refEntity_t* ent);
+void R_TakeBeamFx(trRefdef_t* refdef);
+void R_ClearBeamFx(void);
+void R_BeamFxNextFrame(void);
+void RB_BeamFx(void);
+extern cvar_t* r_plasma;
+void R_PlasmaInit(void);
+void R_PlasmaFrameStats(void);
+void R_PlasmaSetCaps(void);
+void R_PlasmaShutdown(void);
+void R_AddPlasmaBolt(const refEntity_t* ent);
+void R_TakePlasmaBolts(trRefdef_t* refdef);
+void R_ClearPlasmaBolts(void);
+void RB_PlasmaBolts(FBO_t* fbo, ivec4_t box);
+
+
+extern cvar_t* r_dlightVolumetric;
+extern cvar_t* r_dlightVolumetricStrength;
+extern cvar_t* r_dlightVolumetricMax;
+void R_DlightVolumetricInit(void);
+void R_DlightVolumetricShutdown(void);
+void RB_DlightVolumetric(FBO_t* fbo, ivec4_t box);
+const char* R_DlightVolumetricFailure(void);
+/* shadows of the dynamic lights (tr_dlightshadow.c) */
+#define DSHADOW_TMU 13 /* the light pass reads the shadow atlas here */
+#define DSHADOW_MAX_LIGHTS 8 /* rows of the atlas */
+extern cvar_t* r_dlightShadows;
+extern cvar_t* r_dlightShadowsMax;
+extern cvar_t* r_dlightShadowsSize;
+extern cvar_t* r_dlightShadowsPCF;
+extern cvar_t* r_dlightShadowsBias;
+extern cvar_t* r_dlightShadowsSlopeBias;
+extern cvar_t* r_dlightShadowsNormalBias;
+extern cvar_t* r_dlightShadowsCasterGap;
+extern cvar_t* r_dlightShadowsNear;
+extern cvar_t* r_dlightShadowsLift;
+extern cvar_t* r_dlightShadowsProfile;
+extern cvar_t* r_dlightShadowsCache;
+void R_DlightShadowsRegister(void);
+qboolean R_DlightShadowsWanted(void);
+void R_DlightShadowsCreateImages(void);
+void R_DlightShadowsCreateFbo(void);
+void R_RenderDlightShadowMaps(const refdef_t* fd);
+qboolean R_DlightShadowSkipEntity(const trRefEntity_t* ent);
+void RB_DlightShadowUniforms(shaderProgram_t* sp, const dlight_t* dl);
+const char* GLSL_DlightShadowDefines(const char* extradefines, qboolean wanted);
+void RB_DlightShadowViewBegin(void);
+void RB_DlightShadowViewEnd(void);
+void RB_DlightShadowDebug(FBO_t* dstFbo);
+extern cvar_t* r_dlightShadowsDebug;
+extern const char* fallbackShader_dshadow_common;
 
 #define MAX_POLYS 8192
 #define MAX_POLYVERTS 32768

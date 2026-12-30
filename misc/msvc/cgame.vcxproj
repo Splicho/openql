@@ -579,6 +579,7 @@
     <ClCompile Include="..\..\code\cgame\cg_hudedit.c" />
     <ClCompile Include="..\..\code\qcommon\q_math.c" />
     <ClCompile Include="..\..\code\qcommon\q_shared.c" />
+    <ClCompile Include="..\..\code\cgame\cg_occlusion.c" />
     <ClCompile Include="..\..\code\ui\ui_shared.c">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Disabled</Optimization>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">WIN32;_DEBUG;_WINDOWS;MISSIONPACK;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -593,6 +594,11 @@
     <ClCompile Include="..\..\code\cgame\cg_lavafx.c" />
     <ClCompile Include="..\..\code\cgame\cg_lightfx.c" />
     <ClCompile Include="..\..\code\cgame\cg_shockwave.c" />
+    <ClCompile Include="..\..\code\cgame\cg_lightningfx.c" />
+    <ClCompile Include="..\..\code\cgame\cg_railstyles.c" />
+    <ClCompile Include="..\..\code\cgame\cg_plasma.c" />
+    <ClCompile Include="..\..\code\cgame\cg_weaponfx.c" />
+    <ClCompile Include="..\..\code\cgame\cg_impactdebris.c" />
 </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\ui\ui_huddoc.h" />

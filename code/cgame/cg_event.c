@@ -1193,6 +1193,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             } else {
                 trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.hgrenb2aSound);
             }
+            CG_WeaponFxGrenadeBounce(es);
             break;
 
         case EV_PROXIMITY_MINE_STICK:
@@ -1917,7 +1918,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 }
 
 qboolean CG_EventIsStale(void) {
-    return cg.seeking && cg.time - cg.snap->serverTime > 100;
+    return cg.seekStep || (cg.seeking && cg.time - cg.snap->serverTime > 100);
 }
 
 void CG_CheckEvents(centity_t* cent) {

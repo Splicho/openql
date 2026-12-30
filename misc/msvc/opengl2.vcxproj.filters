@@ -17,6 +17,7 @@
     <ClCompile Include="..\..\code\renderergl2\tr_bsp.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_cmds.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_curve.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_softsprites.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_extensions.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_extramath.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_fbo.c" />
@@ -302,6 +303,7 @@
     </ClCompile>
     <ClCompile Include="..\..\code\renderergl2\tr_dsa.c" />
     <ClCompile Include="..\..\code\qcommon\puff.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_dlightshadow.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\cgame\tr_types.h" />

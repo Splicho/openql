@@ -61,6 +61,8 @@ extern const char* fallbackShader_ssrgbuffer_fp;
 extern const char* fallbackShader_shockwave_fp;
 extern const char* fallbackShader_heathaze_fp;
 extern const char* fallbackShader_lavasmoke_fp;
+extern const char* fallbackShader_plasma_vp;
+extern const char* fallbackShader_plasma_fp;
 extern const char* fallbackShader_qlpost_vp;
 extern const char* fallbackShader_qlcolorcorrect_fp;
 extern const char* fallbackShader_qlbrightpass_fp;
@@ -183,6 +185,12 @@ static uniformInfo_t uniformsInfo[] =
         {"u_WaterDepthMap", GLSL_INT},
         {"u_EffectRect", GLSL_VEC4},
         {"u_EffectParams", GLSL_VEC4},
+        {"u_SoftDepthMap", GLSL_INT},
+        {"u_SoftParams", GLSL_VEC4},
+        {"u_DShadowMap", GLSL_INT},
+        {"u_DShadowInfo0", GLSL_VEC4},
+        {"u_DShadowInfo1", GLSL_VEC4},
+        {"u_DShadowInfo2", GLSL_VEC4},
 
         {"u_AoMap", GLSL_INT},
         {"u_AoParams", GLSL_VEC4},
@@ -662,6 +670,80 @@ void GLSL_FinishGPUShader(shaderProgram_t* program) {
     GL_CheckErrors();
 }
 
+/*
+Video capture: byte i of a top-down I420 frame (Y plane, U, V) made from the
+colour corrected frame with swscale's integer bt709 limited range arithmetic
+(VIDEO_K* in tr_local.h); four bytes per output texel, see RB_VideoYuvConvert.
+The texture's row 0 is the bottom row of the image. Needs GLSL 1.30.
+*/
+static const char* videoYuvShaderText =
+    "uniform sampler2D u_TextureMap;\n"
+    "\n"
+    "ivec3 VideoTexel(ivec2 p)\n"
+    "{\n"
+    "	return ivec3(texelFetch(u_TextureMap, p, 0).rgb * 255.0 + 0.5);\n"
+    "}\n"
+    "\n"
+    "int VideoByte(ivec2 size, int i)\n"
+    "{\n"
+    "	int lumaSize = size.x * size.y;\n"
+    "	int cw = size.x / 2;\n"
+    "	int chromaSize = cw * (size.y / 2);\n"
+    "	ivec3 k = VIDEO_KU;\n"
+    "	ivec3 c;\n"
+    "	ivec2 p;\n"
+    "	int row;\n"
+    "\n"
+    "	if (i < lumaSize) {\n"
+    "		row = i / size.x;\n"
+    "		c = VideoTexel(ivec2(i - row * size.x, size.y - 1 - row));\n"
+    "		return ((c.r * VIDEO_KY.r + c.g * VIDEO_KY.g + c.b * VIDEO_KY.b) >> 15) + 16;\n"
+    "	}\n"
+    "	i -= lumaSize;\n"
+    "	if (i >= chromaSize) {\n"
+    "		i -= chromaSize;\n"
+    "		k = VIDEO_KV;\n"
+    "	}\n"
+    "	row = i / cw;\n"
+    "	p = ivec2((i - row * cw) * 2, size.y - 2 - row * 2);\n"
+    "	c = (VideoTexel(p) + VideoTexel(p + ivec2(1, 0)) + VideoTexel(p + ivec2(0, 1)) + VideoTexel(p + ivec2(1, 1))) / 4;\n"
+    "	return (c.r * k.r + c.g * k.g + c.b * k.b + (128 << 15)) >> 15;\n"
+    "}\n"
+    "\n"
+    "void main()\n"
+    "{\n"
+    "	ivec2 size = textureSize(u_TextureMap, 0);\n"
+    "	int i = int(gl_FragCoord.y) * size.x + int(gl_FragCoord.x) * 4;\n"
+    "\n"
+    "	gl_FragColor = vec4(VideoByte(size, i), VideoByte(size, i + 1), VideoByte(size, i + 2), VideoByte(size, i + 3)) / 255.0;\n"
+    "}\n";
+
+/* made on the first video frame captured in I420; qfalse when the GPU cannot run it */
+qboolean GLSL_InitVideoYuvShader(void) {
+    char extradefines[256];
+
+    if (tr.videoYuvShader.program) {
+        return qtrue;
+    }
+    if (qglesMajorVersion >= 1 || glRefConfig.glslMajorVersion < 1 ||
+        (glRefConfig.glslMajorVersion == 1 && glRefConfig.glslMinorVersion < 30)) {
+        return qfalse;
+    }
+
+    Com_sprintf(extradefines, sizeof(extradefines),
+                "#define VIDEO_KY ivec3(%d, %d, %d)\n#define VIDEO_KU ivec3(%d, %d, %d)\n#define VIDEO_KV ivec3(%d, %d, %d)\n",
+                VIDEO_KY_R, VIDEO_KY_G, VIDEO_KY_B, VIDEO_KU_R, VIDEO_KU_G, VIDEO_KU_B, VIDEO_KV_R, VIDEO_KV_G, VIDEO_KV_B);
+    if (!GLSL_InitGPUShader(&tr.videoYuvShader, "videoyuv", ATTR_POSITION | ATTR_TEXCOORD, qtrue, extradefines, qtrue,
+                            fallbackShader_qlpost_vp, videoYuvShaderText)) {
+        return qfalse;
+    }
+    GLSL_InitUniforms(&tr.videoYuvShader);
+    GLSL_SetUniformInt(&tr.videoYuvShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+    GLSL_FinishGPUShader(&tr.videoYuvShader);
+
+    return qtrue;
+}
+
 void GLSL_SetUniformInt(shaderProgram_t* program, int uniformNum, GLint value) {
     GLint* uniforms = program->uniforms;
     GLint* compare = (GLint*)(program->uniformBuffer + program->uniformBufferOffsets[uniformNum]);
@@ -860,6 +942,23 @@ void GLSL_DeleteGPUShader(shaderProgram_t* program) {
     }
 }
 
+/*
+r_dlightShadows (tr_dlightshadow.c): a light pass that reads the shadow
+atlas gets USE_DSHADOW and the lookup, when the atlas was made.
+*/
+const char* GLSL_DlightShadowDefines(const char* extradefines, qboolean wanted) {
+    static char buf[8192];
+
+    if (!wanted || !tr.dlightShadowImage) {
+        return extradefines;
+    }
+    Q_strncpyz(buf, extradefines, sizeof(buf));
+    Q_strcat(buf, sizeof(buf), "#define USE_DSHADOW\n");
+    Q_strcat(buf, sizeof(buf), fallbackShader_dshadow_common);
+    Q_strcat(buf, sizeof(buf), "\n");
+    return buf;
+}
+
 void GLSL_InitGPUShaders(void) {
     int startTime, endTime;
     int i;
@@ -924,6 +1023,7 @@ void GLSL_InitGPUShaders(void) {
 
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_LIGHTMAP, TB_LIGHTMAP);
+        GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_SOFTDEPTHMAP, SOFT_TMU);
         GLSL_SetUniformInt(&tr.genericShader[i], UNIFORM_AOMAP, AO_TMU);
 
         GLSL_FinishGPUShader(&tr.genericShader[i]);
@@ -987,13 +1087,14 @@ void GLSL_InitGPUShaders(void) {
             Q_strcat(extradefines, 1024, "#define USE_DEFORM_VERTEXES\n");
         }
 
-        if (!GLSL_InitGPUShader(&tr.dlightShader[i], "dlight", attribs, qtrue, extradefines, qtrue, fallbackShader_dlight_vp, fallbackShader_dlight_fp)) {
+        if (!GLSL_InitGPUShader(&tr.dlightShader[i], "dlight", attribs, qtrue, GLSL_DlightShadowDefines(extradefines, qtrue), qtrue, fallbackShader_dlight_vp, fallbackShader_dlight_fp)) {
             ri.Error(ERR_FATAL, "Could not load dlight shader!");
         }
 
         GLSL_InitUniforms(&tr.dlightShader[i]);
 
         GLSL_SetUniformInt(&tr.dlightShader[i], UNIFORM_DIFFUSEMAP, TB_DIFFUSEMAP);
+        GLSL_SetUniformInt(&tr.dlightShader[i], UNIFORM_DSHADOWMAP, DSHADOW_TMU);
 
         GLSL_FinishGPUShader(&tr.dlightShader[i]);
 
@@ -1129,7 +1230,9 @@ void GLSL_InitGPUShaders(void) {
             attribs |= ATTR_BONE_INDEXES | ATTR_BONE_WEIGHTS;
         }
 
-        if (!GLSL_InitGPUShader(&tr.lightallShader[i], "lightall", attribs, qtrue, extradefines, qtrue, fallbackShader_lightall_vp, fallbackShader_lightall_fp)) {
+        if (!GLSL_InitGPUShader(&tr.lightallShader[i], "lightall", attribs, qtrue,
+                                GLSL_DlightShadowDefines(extradefines, lightType == LIGHTDEF_USE_LIGHT_VECTOR && !fastLight), qtrue,
+                                fallbackShader_lightall_vp, fallbackShader_lightall_fp)) {
             ri.Error(ERR_FATAL, "Could not load lightall shader!");
         }
 
@@ -1143,6 +1246,7 @@ void GLSL_InitGPUShaders(void) {
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SPECULARMAP, TB_SPECULARMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SHADOWMAP, TB_SHADOWMAP);
         GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_CUBEMAP, TB_CUBEMAP);
+        GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_DSHADOWMAP, DSHADOW_TMU);
 
         GLSL_FinishGPUShader(&tr.lightallShader[i]);
 
@@ -1386,6 +1490,25 @@ void GLSL_InitGPUShaders(void) {
         GLSL_FinishGPUShader(&tr.shockwaveShader);
 
         numEtcShaders++;
+    }
+
+    /* plasma bolts (FX-47): optional in the same way */
+    if (r_plasma->integer) {
+        attribs = ATTR_POSITION | ATTR_TEXCOORD;
+        extradefines[0] = '\0';
+
+        if (!GLSL_InitGPUShader(&tr.plasmaShader, "plasma", attribs, qtrue, extradefines, qtrue, fallbackShader_plasma_vp, fallbackShader_plasma_fp)) {
+            ri.Printf(PRINT_WARNING, "Could not load the plasma shader: plasma bolts fall back to sprites\n");
+        } else {
+            GLSL_InitUniforms(&tr.plasmaShader);
+
+            GLSL_SetUniformInt(&tr.plasmaShader, UNIFORM_TEXTUREMAP, TB_COLORMAP);
+            GLSL_SetUniformInt(&tr.plasmaShader, UNIFORM_SCREENDEPTHMAP, TB_LIGHTMAP);
+
+            GLSL_FinishGPUShader(&tr.plasmaShader);
+
+            numEtcShaders++;
+        }
     }
 
     /* heat haze over lava: optional in the same way */
@@ -1684,6 +1807,7 @@ void GLSL_ShutdownGPUShaders(void) {
     GLSL_DeleteGPUShader(&tr.dofShader);
     GLSL_DeleteGPUShader(&tr.refractShader);
     GLSL_DeleteGPUShader(&tr.shockwaveShader);
+    GLSL_DeleteGPUShader(&tr.plasmaShader);
     GLSL_DeleteGPUShader(&tr.heatHazeShader);
     GLSL_DeleteGPUShader(&tr.lavaSmokeShader);
     for (i = 0; i < SSRDEF_COUNT; i++)
@@ -1692,6 +1816,7 @@ void GLSL_ShutdownGPUShaders(void) {
         GLSL_DeleteGPUShader(&tr.qlColorCorrectShader[i]);
 
     GLSL_DeleteGPUShader(&tr.qlBrightPassShader);
+    GLSL_DeleteGPUShader(&tr.videoYuvShader);
 
     for (i = 0; i < 2; i++) {
         GLSL_DeleteGPUShader(&tr.qlBlurShader[i]);

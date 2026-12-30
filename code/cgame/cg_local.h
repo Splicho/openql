@@ -762,6 +762,8 @@ typedef struct {
     int soundBufferDelay[MAX_SOUNDBUFFER];
     qboolean soundBufferLocked;
     qboolean seeking;
+    qboolean seekStep;   // inside CG_DemoSeekStep: no event is played
+    qboolean prewarmSimulate;   // a smoke prewarm frame that only simulates: the scene goes as RDF_SIMULATE, no 2D
     int joinMenuCloseTime;
 
     int voiceChatTime;
@@ -1916,6 +1918,7 @@ extern vmCvar_t cg_chatbeep;
 extern vmCvar_t cg_teamChatBeep;
 extern vmCvar_t cg_deadBodyColor;
 extern vmCvar_t cg_deadBodyDarken;
+extern vmCvar_t cg_deadBodyFade;
 extern vmCvar_t g_training;
 extern vmCvar_t cg_enemyFrozenColor;
 extern vmCvar_t cg_enemyHeadColor;
@@ -1957,6 +1960,14 @@ extern vmCvar_t cg_ambient;
 extern vmCvar_t ch_gameEvents;
 extern vmCvar_t ch_recordMessage;
 extern vmCvar_t cg_lightningOpacity;
+extern vmCvar_t cg_lightningFxQuality;
+extern vmCvar_t cg_lightningFxStats;
+
+// cg_lightningfx.c: the lightning gun styles 15 and up (FX-45)
+int CG_LightningFxStyle(void);
+void CG_LightningFx(int style, int ent, const vec3_t start, const vec3_t forward, const trace_t* tr, float opacity,
+                    qboolean own);
+void CG_LightningFxFrame(void);
 extern vmCvar_t cg_enemyLightningOpacity;
 extern vmCvar_t cg_demoSkipPauses;
 extern vmCvar_t cg_demoRecording;
@@ -1966,6 +1977,7 @@ extern vmCvar_t cg_rocketStyle;
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
 extern vmCvar_t cg_smoke_SG;
 extern vmCvar_t cg_smoke;
+extern vmCvar_t cg_shotSmoke;
 extern vmCvar_t cg_specFov;
 extern vmCvar_t cg_switchOnEmpty;
 extern vmCvar_t cg_switchToEmpty;
@@ -2216,6 +2228,9 @@ void CG_ShotgunFire(entityState_t* es);
 void CG_Bullet(vec3_t origin, int sourceEntityNum, vec3_t normal, qboolean flesh, int fleshEntityNum);
 
 void CG_RailTrail(clientInfo_t* ci, vec3_t start, vec3_t end);
+void CG_RailTrailTest_f(void);
+void CG_RailTrailTestFrame(void);
+void CG_RailTrailTestClear(void);
 typedef enum { BRIGHTWEAPON_ON_MAP, BRIGHTWEAPON_OWN_VIEW, BRIGHTWEAPON_CARRIED } brightWeapon_t;
 void CG_BrightWeapon(refEntity_t* ent, int weaponNum, int owner, brightWeapon_t kind);
 void CG_GrappleTrail(centity_t* owner, const centity_t* hook, const vec3_t start);
@@ -2353,19 +2368,89 @@ void CG_ShockwaveImpact(int weapon, const vec3_t origin, const vec3_t dir);
 void CG_AddShockwaves(void);
 void CG_ShockwaveTest_f(void);
 void CG_ShockwaveShakeView(vec3_t angles);
+qboolean CG_ShockwaveLineWanted(void);
+
+//
+// cg_railstyles.c
+//
+void CG_RailStylesRegister(void);
+qboolean CG_RailStyleShot(int style, const vec3_t start, const vec3_t end, const vec3_t color, const vec3_t color2);
+void CG_AddRailStyles(void);
+void CG_RailStyleTest_f(void);
+void CG_ClearRailStyles(void);
+
+// cg_plasma.c (FX-47: cg_plasmaStyle 3..7)
+int CG_PlasmaStyle(void);
+void CG_PlasmaRegisterMedia(void);
+void CG_PlasmaBolt(centity_t* cent, const vec3_t origin);
+qboolean CG_PlasmaImpact(const vec3_t origin, const vec3_t dir, qboolean flesh, qboolean light);
+void CG_AddPlasmaFx(void);
+void CG_PlasmaTest_f(void);
+void CG_PlasmaClear(void);
+
+// cg_weaponfx.c
+void CG_WeaponFxInit(void);
+void CG_WeaponFxFrame(void);
+void CG_WeaponFxPlayerWeapon(centity_t* cent, playerState_t* ps, int weapon, const refEntity_t* gun,
+                             const refEntity_t* barrel, float spin);
+void CG_WeaponFxMissile(centity_t* cent, const refEntity_t* ent);
+void CG_WeaponFxImpact(int weapon, const vec3_t origin, const vec3_t dir, int soundType);
+void CG_WeaponFxGrenadeBounce(const entityState_t* es);
+void CG_WeaponFxShotgun(const entityState_t* es);
+void CG_WeaponFxBullet(int source, const vec3_t end);
+void CG_WeaponFxFragment(const localEntity_t* le);
+void CG_WeaponFxTest_f(void);
+void CG_WeaponFxProfile_f(void);
+void CG_WeaponFxShutdown(void);
+/* the weapon effects' sprite batch, shared by the impact debris (FX-41) */
+typedef enum {
+    WFXT_GLOW,
+    WFXT_STREAK,
+    WFXT_PUFF,
+    WFXT_CHIP0,
+    WFXT_CHIP1,
+    WFXT_CHIP2,
+    WFXT_CHIP3,
+    WFXT_SPLINTER,
+    WFXT_NUM
+} wfxTile_t;
+void CG_WfxSprite(int tile, const vec3_t p, float radius, float rot, const vec3_t rgb, float alpha);
+void CG_WfxLine(int tile, const vec3_t a, const vec3_t b, float width, const vec3_t rgb, float alpha);
+void CG_WfxQuadAxes(int tile, const vec3_t p, const vec3_t ax, const vec3_t ay, const vec3_t rgb, float alpha);
+unsigned CG_WfxHash(unsigned a, unsigned b, unsigned c);
+qboolean CG_WfxHiddenFrame(void);
+
+// cg_impactdebris.c (FX-41)
+void CG_ImpactDebris(int weapon, const vec3_t origin, const vec3_t dir, int soundType);
+void CG_ImpactDebrisLights(void);
+void CG_ImpactDebrisDraw(void);
+void CG_ImpactDebrisInit(void);
+void CG_ImpactDebrisShutdown(void);
+void CG_ImpactDebrisTest_f(void);
+void CG_ImpactDebrisProfile_f(void);
+qboolean CG_LightFxDebris(const vec3_t origin, const vec3_t* from, int numFrom, float radius, const vec3_t color);
 
 // cg_lightfx.c
 qboolean CG_LightFxImpact(int weapon, const vec3_t origin, const vec3_t dir, const float* railColor);
+qboolean CG_LightFxLightsImpact(int weapon);
 void CG_LightFxPlayer(centity_t* cent, qboolean enemy, const byte* tint);
 void CG_AddLightFx(void);
 qboolean CG_LightFxMuzzle(int clientNum, const vec3_t origin, float radius, const float* color, qboolean on);
 qboolean CG_LightFxMuzzleLive(int clientNum);
-qboolean CG_LightFxMissile(const vec3_t origin, float radius, const float* color);
+qboolean CG_LightFxMissile(const vec3_t origin, float radius, const float* color, const trajectory_t* pos);
 void CG_LightFxRailBeam(const vec3_t start, const vec3_t end, const float* railColor, qboolean spiral);
 void CG_LightFxTest_f(void);
 void CG_LightFxStats_f(void);
+void CG_LightFxClamp_f(void);
 qboolean CG_SphereInView(const vec3_t origin, float radius);
-qboolean CG_LightFxAmbient(const vec3_t origin, float radius, float r, float g, float b);
+qboolean CG_LightFxAmbient(const vec3_t origin, float radius, float r, float g, float b, qboolean area);
+
+//
+// cg_occlusion.c
+//
+qboolean CG_PlayerOccluded(const centity_t* cent);
+qboolean CG_LightOccluded(const vec3_t origin);
+qboolean CG_PointOccluded(const vec3_t origin);
 
 // cg_eventfx.c
 qboolean CG_EventFxTeleport(int clientNum, const vec3_t origin, qboolean out);
@@ -2410,6 +2495,9 @@ localEntity_t* CG_MakeExplosion(vec3_t origin, vec3_t dir, qhandle_t hModel, qha
 
 void CG_ProcessSnapshots(void);
 void CG_DemoRewind(int snapshotNum, int serverCommandSequence);
+void CG_DemoSeekStep(int serverTime);
+void CG_DemoState_f(void);
+qboolean CG_PlayerUsesEnemyColors(int clientNum);
 
 void CG_LoadingString(const char* s);
 void CG_LoadingItem(int itemNum);
@@ -2696,7 +2784,8 @@ typedef enum {
     SMOKE_MOVER_PLAYER = 3,
     SMOKE_MOVER_MISSILE = 4,
     SMOKE_EVENT_EXPLOSION = 5,
-    SMOKE_EVENT_RAIL = 6
+    SMOKE_EVENT_RAIL = 6,
+    SMOKE_SHOT = 8
 } smokeTrailType_t;
 
 int CG_SmokeMode(void);
@@ -2704,5 +2793,7 @@ void CG_SmokeTrailPuff(const vec3_t origin, const vec3_t velocity, int time, int
 void CG_SmokeAddInteractions(void);
 void CG_SmokeExplosion(int weapon, const vec3_t origin);
 void CG_SmokeRail(const vec3_t start, const vec3_t end);
+void CG_RecordShotOrigin(int client, const refEntity_t* gun, const refEntity_t* barrel, int weapon, qboolean view);
+void CG_ShotSmoke(int entityNum, int weapon, const vec3_t from, const vec3_t end);
 
 #endif // CG_LOCAL_H

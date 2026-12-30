@@ -112,6 +112,9 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
         case CG_STREAMER_STATE:
             CG_StreamerState();
             return 0;
+        case CG_DEMO_SEEK_STEP:
+            CG_DemoSeekStep(arg0);
+            return 0;
         default:
             CG_Error("vmMain: unknown command %i", command);
             break;
@@ -347,6 +350,7 @@ vmCvar_t cg_damagePlumStack;
 vmCvar_t cg_damagePlumStackTime;
 vmCvar_t cg_deadBodyColor;
 vmCvar_t cg_deadBodyDarken;
+vmCvar_t cg_deadBodyFade;
 vmCvar_t cg_drawCrosshairTeamHealth;
 vmCvar_t cg_drawFragMessages;
 vmCvar_t cg_drawFullWeaponBar;
@@ -404,6 +408,8 @@ vmCvar_t cg_ambient;
 vmCvar_t ch_gameEvents;
 vmCvar_t ch_recordMessage;
 vmCvar_t cg_lightningOpacity;
+vmCvar_t cg_lightningFxQuality;
+vmCvar_t cg_lightningFxStats;
 vmCvar_t cg_enemyLightningOpacity;
 vmCvar_t cg_demoSkipPauses;
 vmCvar_t cg_demoRecording;
@@ -536,6 +542,7 @@ vmCvar_t cg_teammatePOIsMinWidth;
 
 vmCvar_t cg_smoke_SG;
 vmCvar_t cg_smoke;
+vmCvar_t cg_shotSmoke;
 vmCvar_t cg_smokeRadius_dust;
 vmCvar_t cg_smokeRadius_flight;
 vmCvar_t cg_smokeRadius_GL;
@@ -778,7 +785,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_bigFont, "ui_bigFont", "0.4", CVAR_ROM},
 
     {&cg_trueLightning, "cg_trueLightning", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_lightningStyle, "cg_lightningStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "14"},
+    {&cg_lightningStyle, "cg_lightningStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "21"},
     {&cg_screenDamage, "cg_screenDamage", "0x700000C8", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_kickScale, "cg_kickScale", "0.25", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
 
@@ -828,6 +835,7 @@ static cvarTable_t cvarTable[] = {
      "2000"},
     {&cg_deadBodyColor, "cg_deadBodyColor", "0x101010FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_deadBodyDarken, "cg_deadBodyDarken", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_deadBodyFade, "cg_deadBodyFade", "0", CVAR_ARCHIVE, "0", "5000"},
     {&cg_drawCrosshairTeamHealth, "cg_drawCrosshairTeamHealth", "2", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_drawFragMessages, "cg_drawFragMessages", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_drawFullWeaponBar, "cg_drawFullWeaponBar", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -864,8 +872,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_muzzleFlash, "cg_muzzleFlash", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_obituaryRowSize, "cg_obituaryRowSize", "5", CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "5"},
     {&cg_playerLean, "cg_playerLean", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "3"},
-    {&cg_plasmaStyle, "cg_plasmaStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
-    {&cg_railStyle, "cg_railStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
+    {&cg_plasmaStyle, "cg_plasmaStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "7"},
+    {&cg_railStyle, "cg_railStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "6"},
     {&ch_animateRewardIcons, "ch_animateRewardIcons", "1", CVAR_ARCHIVE},
     {&cg_animateChatBalloon, "cg_animateChatBalloon", "1", CVAR_ARCHIVE},
     {&ch_animateScroll, "ch_animateScroll", "1", CVAR_ARCHIVE},
@@ -887,6 +895,8 @@ static cvarTable_t cvarTable[] = {
     {&ch_gameEvents, "ch_gameEvents", "1", CVAR_ARCHIVE},
     {&ch_recordMessage, "ch_recordMessage", "1", CVAR_ARCHIVE},
     {&cg_lightningOpacity, "cg_lightningOpacity", "1", CVAR_ARCHIVE, "0", "1"},
+    {&cg_lightningFxQuality, "cg_lightningFxQuality", "1", CVAR_ARCHIVE, "0", "1"},
+    {&cg_lightningFxStats, "cg_lightningFxStats", "0", CVAR_TEMP, "0", "1"},
     {&cg_enemyLightningOpacity, "cg_enemyLightningOpacity", "1", CVAR_ARCHIVE},
     {&cg_demoSkipPauses, "cg_demoSkipPauses", "1", CVAR_ARCHIVE},
     {&cg_demoRecording, "cl_demorecording", "0", CVAR_ROM},
@@ -1018,6 +1028,8 @@ static cvarTable_t cvarTable[] = {
 
     {&cg_smoke_SG, "cg_smoke_SG", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_smoke, "cg_smoke", "0", CVAR_ARCHIVE, "0", "2"},
+    // Shot trails use cg_smoke modes 1 and 2.
+    {&cg_shotSmoke, "cg_shotSmoke", "0", CVAR_ARCHIVE, "0", "2"},
     {&cg_smokeRadius_dust, "cg_smokeRadius_dust", "24", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "32"},
     {&cg_smokeRadius_flight, "cg_smokeRadius_flight", "8", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "16"},
     {&cg_smokeRadius_GL, "cg_smokeRadius_GL", "64", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "64"},
@@ -2425,8 +2437,9 @@ void CG_BuildSpectatorString(void) {
     int i, place;
     clientInfo_t* ci;
     const char* prefix;
-    char* in;
+    const char* in;
     char* out;
+    char name[MAX_QPATH];
 
     for (i = 0; i < MAX_CLIENTS; i++) {
         if (cgs.clientinfo[i].infoValid && cgs.clientinfo[i].team == TEAM_SPECTATOR) {
@@ -2453,8 +2466,11 @@ void CG_BuildSpectatorString(void) {
             }
         }
 
-        out = ci->name;
-        for (in = ci->name; *in; in++) {
+        // the list shows the names without colours; the client's own name
+        // keeps them (stripping it in place made it depend on when the
+        // player infos were last rebuilt)
+        out = name;
+        for (in = ci->name; *in && out < name + sizeof(name) - 1; in++) {
             if (*in == Q_COLOR_ESCAPE && in[1] && in[1] >= '0' && in[1] <= '7') {
                 in++;
             } else if ((unsigned char)*in >= ' ') {
@@ -2463,7 +2479,7 @@ void CG_BuildSpectatorString(void) {
         }
         *out = '\0';
 
-        Q_strncpyz(cg.notifyMessages[i], va("%s%s", prefix, ci->name), sizeof(cg.notifyMessages[i]));
+        Q_strncpyz(cg.notifyMessages[i], va("%s%s", prefix, name), sizeof(cg.notifyMessages[i]));
     }
 
     if (count != cg.notifyCount) {
@@ -3670,6 +3686,10 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
 
     CG_InitMarkPolys();
 
+    CG_PlasmaClear();
+
+    CG_WeaponFxInit();
+    CG_ImpactDebrisInit();
     CG_AmbientInit();
     CG_LavaFxInit();
     CG_EventFxInit();
@@ -3698,6 +3718,8 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
 
 void CG_Shutdown(void) {
     CG_EventFxShutdown();
+    CG_WeaponFxShutdown();
+    CG_ImpactDebrisShutdown();
     CG_FX_LogClose();
     trap_Cvar_Set("cg_weaponAvailability", "0");
 }
