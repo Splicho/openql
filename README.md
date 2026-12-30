@@ -13,7 +13,9 @@
 
 An open-source implementation of Quake Live. It reproduces the last original version of the game (1069) on top of the [ioquake3](https://ioquake3.org/) engine, adding its own improvements while staying compatible with the original game.
 
-The project builds on the work of [Thomas Jones](https://github.com/tjone270/ioquakelive), whose implementation served as the starting point and inspiration for further development.
+This branch includes selected [PlusPlus](https://gitlab.com/jcstani/plusplus) features from the 2.2.41-pp.1 patch. The optional Linux build includes IOQL Headless 0.1.3. Windows retains its direct game launch.
+
+The [original patch notes](RELEASE-PP.md) document the upstream revision and testing scope. The patch is already applied in this branch. See the [settings guide](contrib/plusplus/GUIDE.md) for frame pacing, FPS lows, client-side hit feedback, visual controls and the included sample presets.
 
 ## How to play
 
@@ -23,19 +25,25 @@ You will need a legitimate copy of [Quake Live](https://store.steampowered.com/a
 2. Extract the files wherever you prefer.
 3. Run `openql.x86_64.exe` for the OpenGL renderer, or `openql-vulkan.x86_64.exe` if you prefer Vulkan.
 
-There is no launcher: the engine starts directly and checks for, downloads and applies updates by itself, restarting the game when necessary.
-
-On Windows, the game automatically detects your Quake Live installation and copies `pak00.pk3`. If automatic detection does not work, you can copy it manually into the `baseq3` folder.
+On Windows, OpenQL automatically detects your Quake Live installation and copies `pak00.pk3`. If automatic detection fails, copy it manually into the `baseq3` folder.
 
 ## Building from source
 
-The repository uses Git submodules (SDL3, curl, libogg, libvorbis, opus and opusfile), so fetch them first:
+Initialize the submodules before building.
 
-```bash
+```sh
 git submodule update --init --recursive
 ```
 
-The launcher is no longer part of the project, so no CMake/Ninja setup is required for the game itself beyond building SDL3 below.
+### Combined Linux build
+
+From a checkout in a path without spaces, run
+
+```sh
+JOBS=6 make ioql-test
+```
+
+The output directory is `build/ioql-release/ioquakelive/`. See the [Linux launcher guide](contrib/ioql/README.md) for dependencies and first launch.
 
 ### Windows
 
@@ -56,7 +64,7 @@ msbuild misc\msvc\openql.sln /p:Configuration=Release /p:Platform=x64
 
 The binaries are written to `build\Release\x64\`.
 
-### Linux
+### Linux without the bundled launcher
 
 Install the dependencies used by CI:
 
@@ -126,6 +134,11 @@ make release USE_LOCAL_HEADERS=0 ARCH=arm64 -j"$(sysctl -n hw.logicalcpu)"
 
 The binaries are written to `build/release-darwin-arm64/`.
 
+macOS stops at OpenGL 4.1 core, so in the OpenGL 2 renderer:
+
+- `cg_smoke 2` (volumetric smoke) needs compute shaders (OpenGL 4.3). On macOS it falls back to `cg_smoke 1` (lit particles) and says so in the console. All the other effects (`r_film`, `r_dof`, `r_waterRefraction`, `r_sunShadows`, `r_playerShadows`, `r_depthHaze`, `r_sunShafts`, `r_shockwave`, `cg_ambientParticles`, `cg_eventFx*`, `cg_gore`, `cg_lightFx`) work.
+- `r_smokeStats` shows no GPU time, because Apple's OpenGL has no GPU timestamps. `r_sunShaftsProfile` and `r_shockwaveProfile` do show GPU times.
+
 The exact commands used by CI, including packaging, are in [`.github/workflows/macos.yml`](.github/workflows/macos.yml).
 
 ## Features
@@ -133,7 +146,7 @@ The exact commands used by CI, including packaging, are in [`.github/workflows/m
 - OpenGL, OpenGL 2 and Vulkan renderers, with NVIDIA Reflex and AMD Anti-Lag 2 support in Vulkan.
 - Multi-threaded resource loading and uncapped FPS (Fixed footstep sounds).
 - Improved demo player.
-- No launcher: direct startup and in-game updates.
+- Direct startup in the standalone builds and an optional integrated Linux launcher.
 - Custom crosshair builder under Settings, Crosshair: shapes, thickness, gap, length, outer lines, centre dot, outline, opacity, exact colours, dynamic gap and presets.
 - Bunch of QoL improvements, native quake 3 gore, cpma fullbright skins etc.
 - `.fx` scripting engine, known from wolfcam/q3mme.
@@ -141,14 +154,6 @@ The exact commands used by CI, including packaging, are in [`.github/workflows/m
 - `video` pipes its frames straight to ffmpeg (next to the game or in PATH), no AVI on disk. `cl_aviPipeFormat` sets the codec options, e.g. `-c:v h264_nvenc -preset p5 -tune hq -rc vbr -cq 14 -b:v 0 -an` for the GPU encoder; empty keeps libx264 at `cl_videoCrf` with audio. The BT.709 colour conversion and tags stay. Only codec options are accepted (no inputs, filters, maps or paths) and no shell runs, so whoever sets it can only change how the video is encoded.
 - Windowless client for unattended renders and tests (Linux): `+set com_headless 1` on the command line draws offscreen at the set size (SDL's offscreen driver, EGL on the GPU, no X11/Wayland window), so nothing shows on the desktop, focus is never taken and dialogs answer themselves (no safe mode prompt). `video`, screenshots and compute effects work as in a window. Without EGL device support, or on other systems, it says so and opens a window.
 - New console commands: `help <command or cvar>` and `searchconsole`.
-
-## If your antivirus blocks it
-
-OpenQL is a new project and does not have a digital signature yet, so its reputation on Windows is low and your browser or Microsoft Defender may flag it as suspicious. This tends to happen with every new version until more people download it. It is not a virus: the game is open source and every release is built on GitHub from this repository, so always download it from [Releases](https://github.com/Splicho/openql/releases).
-
-1. If your browser blocks the download, choose "Keep".
-2. If Windows shows "Windows protected your PC" when you open it, click "More info" and then "Run anyway".
-3. If Microsoft Defender removes it, open Windows Security, go to "Protection history", select the warning and choose "Restore". To prevent it from happening again, add the game folder as an exclusion in "Virus & threat protection".
 
 ## Acknowledgements
 
