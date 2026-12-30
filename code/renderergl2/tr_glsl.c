@@ -1521,6 +1521,7 @@ void GLSL_InitGPUShaders(void) {
         GLSL_InitUniforms(&tr.lavaSmokeShader);
 
         GLSL_SetUniformInt(&tr.lavaSmokeShader, UNIFORM_SCREENDEPTHMAP, TB_COLORMAP);
+        qglProgramUniform1iEXT(tr.lavaSmokeShader.program, qglGetUniformLocation(tr.lavaSmokeShader.program, "u_NoiseMap"), LAVA_NOISE_TMU);
 
         GLSL_FinishGPUShader(&tr.lavaSmokeShader);
 

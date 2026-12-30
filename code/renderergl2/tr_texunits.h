@@ -51,8 +51,16 @@ GNU General Public License for more details.
     X(TB_LIGHTMAP, _) \
     X(TB_NORMALMAP, _)
 
+/* smoke over lava (tr_heathaze.c): the depth, and a 3D noise that is unbound again after the draw */
+#define TEXUNITS_LAVASMOKE(X) \
+    X(LAVA_NOISE_TMU, 1)
+#define TEXUNITS_LAVASMOKE_READS(X) \
+    X(TB_COLORMAP, _) \
+    TEXUNITS_LAVASMOKE(X)
+
 #define TEXUNIT_ENUM(name, unit) name = unit,
 enum { TEXUNITS_MAIN(TEXUNIT_ENUM) TEXUNITS_MAIN_ALIASES(TEXUNIT_ENUM) };
+enum { TEXUNITS_LAVASMOKE(TEXUNIT_ENUM) };
 
 /* Summing the unit bits equals ORing them only when each unit is distinct. */
 #define TEXUNIT_SUM(name, unit) +(1ull << (name))
@@ -62,5 +70,6 @@ TEXUNITS_DISTINCT(TEXUNITS_MAIN);
 TEXUNITS_DISTINCT(TEXUNITS_SHADOWMASK);
 TEXUNITS_DISTINCT(TEXUNITS_TONEMAP);
 TEXUNITS_DISTINCT(TEXUNITS_DEPTHPOST);
+TEXUNITS_DISTINCT(TEXUNITS_LAVASMOKE_READS);
 
 #endif
