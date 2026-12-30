@@ -385,6 +385,166 @@ the air towards the eye: a halo around each, cut by whatever is in front of it. 
 - Left out: smoke density (tr_smoke.c's volume is private), extinction along the ray, a temporal filter for the
   march.
 
+## Liquid gore (FX-17)
+
+`cg_goreQuality 1` (default, for play) or `2` (video capture) with `cg_gore >= 1`
+turns the blood of cg_gore into a liquid drawn by renderergl2 (`r_fluidCaps 1`):
+drops and lumps simulated in `cg_gorefluid.c`, screen-space fluid surfaces,
+one lit stain layer for every stain, run and pool (`cg_gorestain.c`), mist and
+dye as volumes (`tr_fluid.c`). `0` keeps the FX-16 sprites and decals; since
+FX-27 its stains go to the renderer's stain layer too (`cg_goreStainLayer`, below),
+and its flying drops and mist multiply what is behind them like the stains do
+(`gore/drop`, `gore/mist`: absorption textures, `GL_ZERO GL_ONE_MINUS_SRC_COLOR`),
+so they are as dark as the place they fly through instead of lit by the light grid.
+
+Cost controls (archived; a budget of 0 follows cg_goreQuality):
+
+| cvar | default | meaning |
+|---|---|---|
+| `cg_goreMaxDrops` | 0 (600 at q1, 1200 at q2) | drops and lumps simulated at once; over it up to 32 a frame of the farthest from the camera shrink away (0.5 s) for nearer new ones, and any other new drop only leaves its stain |
+| `cg_goreMaxStains` | 0 (1024 at q1, 1536 at q2; at most 1638) | stains in the stain layer; past 3/4 of it the oldest start their 5 s fade, and far past it a new stain is not made |
+| `cg_goreMarkTime` | 0 (cg_impactMarkTime) | stain life in ms, never under 15 s with liquid gore (the last 5 s it thins out, edges first, and dries) |
+| `cg_goreDropLife` | 1 | scale of how long a stuck drop or lump stays (up to 4) |
+| `cg_goreAmount` | 1 | how much blood, 0.25 .. 2: fewer and bigger drops below 1, bigger above |
+| `cg_goreLodNear` | 600 | up to here (units) every drop is simulated |
+| `cg_goreLodFar` | 1600 | up to here half the drops (each with the blood of two) and half the mist; beyond, out of the PVS or outside the view cone (past 160 units) no drop is simulated, only its stain is left where its arc lands, and no mist. New mist also stops while a frame already has 48 puffs (96 at q2) |
+| `cg_goreStainLayer` | 1 | FX-27: at `cg_goreQuality 0`, when the renderer keeps a stain layer (`r_fluidCaps 3`), the stains go there instead of being polygons: overlapping stains merge (the largest of them, `GL_MAX`) and are shaded matte, the scene multiplied by what the blood lets through, so an overlap does not darken twice. 0: the FX-25 polygon stains (also what opengl1 and other renderers get) |
+| `cg_goreStats` | 0 (not saved) | 1: CPU time of the gore simulation, stains and bursts once a second; 2: every frame; 3: also the live stains by kind (splats, trail stretches, runs, beads) and splat size every frame |
+| `r_fluidStats` | 0 (not saved) | 1: GPU time of the copy, stain (layer + shading), drop and mist passes once a second (average and worst); 2: every frame |
+| `r_fluidSkip` | 0 (not saved) | debug: 1 no stains, 2 no drops, 4 no mist, 8 stain gloss shaded to the last drop (as before FX-27, for A/B images) |
+
+### The persistent stain table (FX-25, FX-27)
+
+The renderer keeps the stain layer from frame to frame; the cgame only sends
+what changed. `r_fluidCaps` says what the renderer can do: bit 1 takes
+`RT_FLUID` (drops, mist, stains), bit 2 keeps the stains; renderergl2 sets 3,
+other renderers 0 (the cgame then draws the FX-16/FX-25 polygons and sprites).
+
+- **The table.** 2048 slots (`FLUID_MAX_WET`), one per stain, the same index as
+  the cgame's `gs.wets[]` (`cg_gorestain.c`). A row is 5 RGBA float texels
+  (`R_FluidAddEntity`, `fluid_wet_vp`): centre + dryness, u half extent + uv
+  offset, v half extent + uv offset, normal + wetness, uv scale + thickness +
+  a code (0 a stain, `1 + drain` a run draining from the top, `-(1 + drain)` a
+  wall splat draining into its runs, 0.5 a trail stretch). The shape is the
+  stain shader's first image (its mask).
+- **Messages** (`refEntity_t`, `reType RT_FLUID`). `frame FLUID_WET`, `skinNum`
+  the slot: thickness 0 (or no shader) frees the slot, anything else
+  (re)writes the row; the row is marked dirty. `frame FLUID_WET_SCENE` once a
+  scene: draw the table in this scene; `oldframe 1` first forgets it all. The
+  cgame sends that clear when it is out of step: a demo seek (time going
+  back), a new cgame or renderer (`CG_GoreStainRegister`), or stains coming
+  back on after `cg_addMarks 0` / liquid gore off.
+- **When the cgame sends a stain** (`CG_GoreDrawWets`): when new; every frame
+  while it grows, crawls (runs), drains or fades; a trail stretch whenever it
+  has grown; once settled (`CG_GoreWetSettle`: grown, crawled and drained)
+  only when the refresh sweep passes its slot (`WET_REFRESH`, all 2048 slots
+  every 100 ms) and its bytes (thickness, dryness, wetness, drain) changed;
+  when it expires, as freed. A paused demo sends nothing.
+- **Renderer side** (`tr_fluid.c`). `Fluid_WetSync`: when shapes came, went or
+  changed, the live slots are grouped by mask (a counting sort, at most 32
+  shapes) into an order texture; dirty rows go up in runs (gaps of up to 8
+  clean rows sent along), or the whole table after a clear. `Fluid_WetPass`
+  culls the rows to the view frustum for the scissor box and the light
+  bounds. `Fluid_DrawWet`: one instanced-like draw per shape (6 vertices a
+  stain, the vertex shader reads its row), each stain a deferred decal over
+  the depth copy writing thickness, wetness and dryness into the stain layer
+  with `GL_MAX`, so overlapping stains are one pool; then one full-screen
+  pass shades the layer over the scene (`fluid_stain_fp`). A stain under
+  about 1.5 pixels across is dropped in the vertex shader.
+- **Budget.** `cg_goreMaxStains` (1024 at q1, 1536 at q2, at most 1638 with
+  what is fading); past 3/4 of it up to 8 a frame start their 5 s fade, the
+  smallest of the oldest 48 first (trail dots and spatter before big pools).
+- **FX-27 cost.** The settled scene (`work/FX-27/tools/idle.py`: 5 bursts on a
+  floor, 25 s later, 1440p, RTX 4070) went from 0.74-0.77 ms to 0.40-0.53 ms
+  GPU: a stain whose gloss is under 3% is shaded by its colour alone (the
+  relief, light grid, dynamic lights, cube map and screen-space reflection
+  run only where it is still wet; this was most of the shading time once the
+  stains live their whole life), and a blob running down a wall leaves one
+  stain a stretch (`CG_GoreTrail`: a band as wide as the blob, round at both
+  ends, that grows with it; a new stretch past 40 units, a bend, another wall
+  or a thinner blob) instead of a splat every few units (hundreds a burst on a
+  wall). What is left is the layer itself: the pixels of big overlapping
+  floor pools.
+
+## Muzzle flash light with cg_lightFx (FX-26)
+
+Stock adds the muzzle flash's dynamic light only while the flash model shows
+(`MUZZLE_FLASH_TIME`, 20 ms), at full strength, so it pops on and off: in a
+0.25x clip the floor's red went 4 -> 58 in one frame and back to 13 six frames
+later. With `cg_lightFx 1` (`CG_LightFxMuzzle`, one per client) it rises from
+30 % to full over 16 ms, holds while the flash shows and falls smoothly
+(`(1-u)^2 (1+2u)`) over 90 ms after it, keeping the colour and radius it had
+(`CG_AddPlayerWeapon` keeps positioning `tag_flash` while it fades).
+`cg_lightFxMuzzle` still scales it. With `cg_lightFx 0` nothing changes.
+
+## Rail beam light (FX-24)
+
+`cg_lightFxRailBeam` (default `0`, archived; needs `cg_lightFx 1`) makes a rail
+beam light its whole length in the shooter's rail colour (the forced
+weapon/enemy colour when one is set, else `color1`) for the beam's life, and
+fade with it. `> 0` scales the level (`1` is the tuned value). It works live:
+`0` puts out beams already in the air, and turning it on lights them, so a
+still can compare the same frame. A black rail (index 27, or a forced black
+colour) gives no light. The impact keeps its own flash (`cg_lightFxRail`).
+
+- Dynamic lights are points, so a beam is a row of them at fixed places
+  (`cg_lightfx.c`, `lfxBeam_t`, 16 beams): one per 224 units, at most 8, each
+  `1.3 x` the spacing wide (150..400 units). GL2's dlight falloff is flat to
+  ~0.58 r, so the pools merge into an even band on a wall or floor 0..100
+  units away (measured: no visible hot spots or gaps on blackcathedral).
+  A capsule light was not used: GL2 draws dlights as a forward pass per
+  surface and the smoke and sun-shaft shaders only take point lights.
+- Level over age: attack 0.6 -> 1 in 16 ms, a white-hot flash
+  (`exp(-age / 45 ms)`, rail colour mixed 55 % towards white) over a body that
+  falls smoothly (`(1-u)^2 (1+2u)`, u = age / `cg_railTrailTime`) to zero just
+  as `LE_FADE_RGB` ends the beam. Per-light level 0.55; radius grows 15 % with
+  the flash. It follows `cg_railTrailTime`, not `cg_lightFxDuration`.
+- Rank 1.8 in the frame's ranking (explosions 2.0, missiles 1.5, players 1.0).
+  Beams fired along the same path share their light (same equaliser as
+  explosions) instead of stacking.
+- `CG_LightFxFlush` (all cg_lightFx lights): the budget edge (`cg_lightFxMax`)
+  has a soft knee. A light fades with its score's margin over the first light
+  left out, full at 1.6 x that score, but the knee never reaches above the
+  light 4 places over the edge (`max / 4`, 1..4): when many lights weigh about
+  the same (two beams, rocket spam) only the last few places fade, the top of
+  the budget stays full. The edge rises at once and eases back down over
+  ~150 ms. Under the budget nothing changes. Checked: 8..28 looping rocket
+  lights at `cg_lightFxMax 16` never get darker as more are added, and stay
+  steady frame to frame at 17.
+- `tr_smoke.c` `Smoke_SetDlights` (both `cg_smoke 1` particles and `cg_smoke 2`
+  volume take 16 dlights): the scene's dlights are ranked by what they give
+  the smoke (brightness, reach into the smoke's bounds: the puffs drawn this
+  frame, or the active volume) and those that cannot reach it are left out,
+  with the same 4-place soft knee at the 16 cap. A rail beam visibly tints
+  nearby smoke in both modes.
+- GL1 / Vulkan: the same point lights through their classic dlights; they
+  work but are much fainter (colour capped at 1, projected dlight model).
+
+- With `cg_railStyle 2` (FX-26) the spiral's rings live `600 + i/2` ms, `i`
+  counted from 20 units past the muzzle, so they outlast the 400 ms core. Each
+  light of the row then fades over the life of the beam where it sits
+  (`max(cg_railTrailTime, rings there)`), and the beam stays until its far end
+  is gone. When an `.fx` trail script replaces the drawn trail, the light keeps
+  `cg_railTrailTime`.
+
+`lightfxtest <n> beam` puts `n` (1..16) looping beams side by side from the
+view to where it looks, staggered through their life, in your `color1`, at
+`cg_lightFxRailBeam` (or 1 when it is 0); `lightfxtest 0` clears. Combine with
+`lightfxstats reset` / `lightfxstats` to measure.
+
+Cost (RTX 4070, 2560x1440, enhanced GL2 set, MSAA 8, `cg_lightFxMax 16`, frozen
+demo frame on blackcathedral; `com_maxfpsUnfocused 0`, two runs each):
+
+| case | avg frame | fastest half |
+|---|---|---|
+| cg_lightFx 1, no beams (16 lights already) | 4.8-5.1 ms | 3.7-4.4 ms |
+| 4 looping beams | 5.1-5.2 ms | 4.1-4.3 ms |
+| 16 looping beams (budget all beam lights, ~290 u each) | 6.2 ms | 5.9-6.0 ms |
+| 16 beams, `cg_lightFxMax 32` | 6.1-6.3 ms | 5.9-6.0 ms |
+
+The GPU cost is the dlight passes: the budget caps how many, wide beam lights
+touch more surfaces than the halos they replace. CPU: at most 16 x 8 lights
+and a 16-beam equaliser per light, negligible.
 
 ## Ambient particles and the `particle` command (FX-01)
 
@@ -546,7 +706,13 @@ cvar (0 off by default, 1 on, 2 demos only):
 - Predicted local rails now also get CG_ShockwaveImpact (cg_predict.c).
 - `cg_explosionShake` (0): rockets, grenades and BFG within 384 units shake
   the view up to that many degrees (cg_shockwave.c, applied in
-  CG_CalcViewValues). Independent of r_shockwave.
+  CG_CalcViewValues). Independent of r_shockwave. `cg_explosionShakeMode`
+  (2) says where: 0 never, 1 always, 2 only during demo playback (the
+  default, so a shake set for movies stays out of live play).
+  `shockwavetest [count] [seconds] [distance]` (kind 0) also shakes once, so
+  the mode can be checked anywhere: with `cg_explosionShake 8` a blast 64
+  units ahead moved the view 98 px (of 1280) in a demo at mode 2, 18 px in a
+  devmap game at mode 1, and 0 px in the game at mode 2 and the demo at 0.
 
 ## Current repair status (2026-11-21)
 
@@ -891,6 +1057,10 @@ Ported functions (all three renderers):
 Implemented:
 
 - `EV_GIB_PLAYER` -> `CG_FX_GibPlayer` when `EffectScripts.gibbed` is non-empty; skips default gibs.
+  Without a `gibbed` script, `cg_gore 1|2` (and `cg_blood 1`) hands the gib to
+  `CG_GoreGibPlayer` (stock Q3 parts plus extras, or a full replacement of electro gibs) (cg_effects.c, C local entities, not .fx): blood spray/mist/drops with marks,
+  tumbling chunks, an eye with its nerve. Assets come from `code/tools/gen_gore_assets.py`.
+  `goretest [cause] [count] [metal] [dist]` spawns it in front of the view (demo or sv_cheats).
 - `EV_THAW_PLAYER` -> `thawed`.
 - `EV_JUMP_PAD` -> `jumpPad`.
 - `EV_PLAYER_TELEPORT_IN/OUT`.

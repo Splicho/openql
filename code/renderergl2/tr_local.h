@@ -121,6 +121,18 @@ typedef struct {
     int impact;
 } plasmaBolt_t;
 
+// A box of hot air over lava (RT_SHOCKWAVE, frame 2): see tr_heathaze.c.
+#define MAX_HEATVOLUMES 16
+
+typedef struct {
+    vec3_t mins;    // z: the lava surface
+    vec3_t maxs;    // z: as high as the heat reaches
+    float haze;     // shimmer strength, 0 to 4
+    float smoke;    // smoke density, 0 to 4
+    vec3_t color;   // light of the lava on the smoke, 0 to 1
+    float soft;     // fade at the sides, world units
+} heatVolume_t;
+
 typedef struct {
     refEntity_t e;
 
@@ -591,6 +603,14 @@ enum {
     SHADOWMAPDEF_COUNT = 0x0004
 };
 
+/* the material pass of the screen space reflections (r_ssr) */
+enum {
+    SSRDEF_STATIC = 0,
+    SSRDEF_VERTEX_ANIMATION,
+    SSRDEF_BONE_ANIMATION,
+    SSRDEF_COUNT
+};
+
 enum {
     GLSL_INT,
     GLSL_FLOAT,
@@ -705,6 +725,9 @@ typedef enum {
 
     UNIFORM_FILMGRADE,
     UNIFORM_FILMLENS,
+    UNIFORM_FILMLUT,
+    UNIFORM_FILMDISPLAY,
+    UNIFORM_LUTMAP,
 
     UNIFORM_WATERDEPTHMAP,
     UNIFORM_EFFECTRECT,
@@ -716,6 +739,9 @@ typedef enum {
     UNIFORM_DSHADOWINFO0,
     UNIFORM_DSHADOWINFO1,
     UNIFORM_DSHADOWINFO2,
+    UNIFORM_AOMAP,
+    UNIFORM_AOPARAMS,
+
     UNIFORM_COUNT
 } uniform_t;
 
@@ -784,6 +810,9 @@ typedef struct {
     // energy beam segments of this scene, in the tr_beamfx.c pool
     int firstBeamFx;
     int numBeamFx;
+
+    int numHeatVolumes;
+    heatVolume_t heatVolumes[MAX_HEATVOLUMES];
 } trRefdef_t;
 
 #define MAX_SKIN_SURFACES 256
@@ -1237,6 +1266,7 @@ typedef struct model_s {
 #define MAX_MOD_KNOWN 1024
 
 void R_ModelInit(void);
+void R_PPResetPoses(void);
 model_t* R_GetModelByHandle(qhandle_t hModel);
 int R_LerpTag(orientation_t* tag, qhandle_t handle, int startFrame, int endFrame, float frac, const char* tagName);
 void R_ModelBounds(qhandle_t handle, vec3_t mins, vec3_t maxs);
@@ -1398,6 +1428,7 @@ typedef struct {
     qboolean waterMask;      /* the depth fill in progress draws water surfaces only */
     qboolean waterMaskDrawn; /* and it found some */
     qboolean softSprites;    /* tr.softDepthImage holds this view's opaque depth: sprites fade into it */
+    qboolean ssrFill;        /* the depth fill in progress is the material pass of the screen space reflections */
 
     GLsync frameFences[MAX_FRAME_FENCES];
     int fenceIndex;
@@ -1513,6 +1544,7 @@ typedef struct {
     shaderProgram_t dlightShader[DLIGHTDEF_COUNT];
     shaderProgram_t lightallShader[LIGHTDEF_COUNT];
     shaderProgram_t shadowmapShader[SHADOWMAPDEF_COUNT];
+    shaderProgram_t ssrGbufferShader[SSRDEF_COUNT];
     shaderProgram_t pshadowShader;
     shaderProgram_t down4xShader;
     shaderProgram_t bokehShader;
@@ -1526,6 +1558,8 @@ typedef struct {
     shaderProgram_t refractShader;
     shaderProgram_t shockwaveShader;
     shaderProgram_t plasmaShader;
+    shaderProgram_t heatHazeShader;
+    shaderProgram_t lavaSmokeShader;
     shaderProgram_t depthBlurShader[4];
     shaderProgram_t testcubeShader;
 
@@ -1720,6 +1754,10 @@ extern cvar_t* r_depthPrepass;
 extern cvar_t* r_ssao;
 
 extern cvar_t* r_depthHaze;
+extern cvar_t* r_ssr;
+extern cvar_t* r_ao;
+extern cvar_t* r_aoDetail;
+extern cvar_t* r_aoMultiBounce;
 extern cvar_t* r_depthHazeAmount;
 extern cvar_t* r_depthHazeNear;
 extern cvar_t* r_depthHazeFar;
@@ -1733,6 +1771,9 @@ extern cvar_t* r_filmVignette;
 extern cvar_t* r_filmGrain;
 extern cvar_t* r_filmAberration;
 extern cvar_t* r_filmGrainSize;
+extern cvar_t* r_filmLut;
+extern cvar_t* r_filmLutStrength;
+extern cvar_t* r_filmLutPerMap;
 
 extern cvar_t* r_dof;
 extern cvar_t* r_waterRefraction;
@@ -1778,7 +1819,7 @@ occlusion read the depth prepass.  Asking for either implies what it needs, so
 each works from a single switch and switching it off leaves nothing behind.
 */
 #define R_SUNLIGHT_MODE() (r_sunlightMode->integer ? r_sunlightMode->integer : (r_sunShadows->integer ? 1 : 0))
-#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer)
+#define R_DEPTH_PREPASS() (r_depthPrepass->integer || r_ssao->integer || r_sunShadows->integer || r_ssr->integer || r_ao->integer)
 extern cvar_t* r_shadowFilter;
 extern cvar_t* r_shadowBlur;
 extern cvar_t* r_shadowMapSize;
@@ -2086,6 +2127,8 @@ void R_GridInsertColumn(srfBspSurface_t* grid, int column, int row, vec3_t point
 void R_GridInsertRow(srfBspSurface_t* grid, int row, int column, vec3_t point, float loderror);
 
 int R_MarkFragments(int numPoints, const vec3_t* points, const vec3_t projection, int maxPoints, vec3_t pointBuffer, int maxFragments, markFragment_t* fragmentBuffer);
+void R_MarkInit(void);
+void R_MarkShutdown(void);
 
 void R_VaoPackTangent(int16_t* out, vec4_t v);
 void R_VaoPackNormal(int16_t* out, vec3_t v);
@@ -2365,11 +2408,20 @@ void R_AddSmokeSimulateCmd(void);
 const void* RB_SmokeSimulate(const void* data);
 qboolean R_SmokeLightGrid(GLuint tex[3], vec3_t scale, vec3_t offset);
 
+// tr_fluid.c
+void R_FluidInit(void);
+void R_FluidShutdown(void);
+void R_FluidAddEntity(const refEntity_t* ent);
+void R_FluidBeginScene(const trRefdef_t* refdef);
+int RB_FluidOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_FluidMidScene(void);
 void RB_DepthHaze(FBO_t* dstFbo, ivec4_t dstBox);
 
 /* film look */
 void R_FilmInit(void);
-void RB_Film(FBO_t* fbo, ivec4_t box);
+qboolean RB_Film(FBO_t* fbo, ivec4_t box, FBO_t* dst, ivec4_t dstBox);
+void R_FilmLutReset(void);
+void R_FilmUpdateLut(void);
 
 /* depth of field */
 void R_DofInit(void);
@@ -2390,6 +2442,48 @@ void R_TakeShockwaves(trRefdef_t* refdef);
 void R_ClearShockwaves(void);
 void RB_Shockwaves(FBO_t* fbo, ivec4_t box);
 
+/* heat haze and smoke over lava (tr_heathaze.c) */
+extern cvar_t* r_heatHaze;
+void R_HeatHazeInit(void);
+void R_HeatHazeShutdown(void);
+void R_AddHeatVolume(const refEntity_t* ent);
+void R_TakeHeatVolumes(trRefdef_t* refdef);
+void R_ClearHeatVolumes(void);
+void RB_LavaSmoke(FBO_t* fbo, ivec4_t box);
+void RB_HeatHaze(FBO_t* fbo, ivec4_t box);
+
+/* sun shafts (tr_sunshafts.c) */
+void R_SunShaftsInit(void);
+void R_SunShaftsShutdown(void);
+void RB_SunShafts(FBO_t* fbo, ivec4_t box);
+
+/* ambient occlusion (tr_ao.c) */
+#define AO_TMU 7 /* the main pass reads the occlusion here; bound again before each draw */
+void R_AoInit(void);
+void R_AoShutdown(void);
+void R_AoStartup(void);
+qboolean R_AoActive(void);
+void RB_AoBindResult(void);
+void RB_AoEndView(void);
+void RB_AoPass(FBO_t* viewFbo);
+void RB_AoDebug(FBO_t* fbo);
+
+/* screen space reflections (tr_ssr.c) */
+void R_SsrInit(void);
+void R_SsrShutdown(void);
+qboolean R_SsrSupported(void);
+qboolean R_SsrBindOutputs(GLuint program);
+qboolean R_SsrStageLit(const shaderStage_t* stage);
+qboolean R_SsrMaterialParams(const shader_t* shader, const shaderStage_t* stage, qboolean world, qboolean lit, vec4_t out);
+shaderProgram_t* RB_SsrMaterialProgram(void);
+void RB_SsrMaterialPass(drawSurf_t* drawSurfs, int numDrawSurfs, FBO_t* viewFbo);
+void RB_Ssr(FBO_t* fbo, ivec4_t box);
+
+/* lava and slime surfaces (tr_lava.c) */
+void R_LavaInit(void);
+void R_LavaShutdown(void);
+int R_LavaMode(void);
+qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
 /* energy beams, the newer lightning gun styles (tr_beamfx.c) */
 extern cvar_t* r_beamFx;
 void R_BeamFxInit(void);

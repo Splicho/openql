@@ -157,6 +157,31 @@ Cvars for simple rendering features:
 *  `r_dlightVolumetricTest`         - N synthetic lights in front of the
                                    camera glow instead of the scene's
                                    (to measure the cost), 0 off.
+*  `r_ao`                           - Ground-truth ambient occlusion (GTAO)
+                                   for corners, edges and joints. It only
+                                   darkens ambient light (lightmaps and the
+                                   light grid), never the sun or dynamic
+                                   lights, and adds a contact shadow under
+                                   players and items. Needs a restart.
+                                     0 - Off. (default)
+                                     1 - Game: half resolution, temporal.
+                                     2 - Capture: full resolution, more
+                                         samples.
+
+*  `r_aoIntensity`                  - Strength of the occlusion. (1.7)
+*  `r_aoRadius`                     - Search radius in world units. (160)
+*  `r_aoPower`                      - Contrast curve of the occlusion. (1.5)
+*  `r_aoDetail`                     - Small-scale occlusion from normal and
+                                   height maps, 0 to 1. (0.6)
+*  `r_aoContact`                    - Contact shadow under players and items,
+                                   0 to 1. (0.7)
+*  `r_aoMultiBounce`                - Brighten occlusion on light surfaces
+                                   (multi-bounce). 0 or 1. (1)
+*  `r_aoTemporal`                   - Weight of the new frame in the temporal
+                                   accumulation; lower is smoother. (0.15)
+*  `r_aoDebug`                      - 1 shows the occlusion alone.
+*  `r_aoProfile`                    - Print the GPU time of the occlusion
+                                   every N frames.
 
 Cvars for HDR and tonemapping:
 
@@ -442,6 +467,13 @@ Cvars that have broken bits:
                                          brightening. (default)
                                      1 - Actual lighting, no shadows.
                                      2 - Light and shadows. (broken)
+                                     The smoke (cg_smoke 1 and 2) takes 16 of
+                                     the scene's dlights: those that give it
+                                     most (brightness and reach into the
+                                     smoke's bounds), with a soft fade at the
+                                     cap so a light crossing it does not pop.
+                                     A rail beam with cg_lightFxRailBeam is a
+                                     row of up to 8 point lights along it.
 
 *  `r_pshadowDist`                  - Virtual camera distance when creating shadowmaps for projected shadows.  Deprecated.
 

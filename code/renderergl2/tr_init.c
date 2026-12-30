@@ -1399,11 +1399,10 @@ qboolean R_EffectActive(const cvar_t* cv) {
 }
 
 /*
-The film look, depth of field, water refraction and shock waves each rewrite the finished
-scene, which takes an off screen render target and a scratch copy of it.
+The film look, depth of field, water refraction, shock waves and heat haze each rewrite the
+finished scene, which takes an off screen render target and a scratch copy of it.
 */
 qboolean R_ScenePassWanted(void) {
-    return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_shockwave->integer;
     // The plasma bolts of cg_plasmaStyle 3..7 (FX-47) need it too, but only
     // when one of those styles is picked: nobody else pays for the target.
     if (r_plasma && r_plasma->integer && ri.Cvar_VariableIntegerValue("cg_plasmaStyle") >= 3) {
@@ -1412,6 +1411,7 @@ qboolean R_ScenePassWanted(void) {
     if (r_dlightVolumetric && r_dlightVolumetric->integer) {
         return qtrue;
     }
+    return r_film->integer || r_dof->integer || r_waterRefraction->integer || r_shockwave->integer || r_heatHaze->integer || r_ao->integer;
 }
 
 void R_Register(void) {
@@ -1489,6 +1489,7 @@ void R_Register(void) {
 
     r_depthPrepass = ri.Cvar_Get("r_depthPrepass", "0", CVAR_ARCHIVE);
     r_ssao = ri.Cvar_Get("r_ssao", "0", CVAR_LATCH | CVAR_ARCHIVE);
+    R_AoInit();
     R_SoftSpritesInit();
 
     r_normalMapping = ri.Cvar_Get("r_normalMapping", "0", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1759,11 +1760,17 @@ void R_Init(void) {
     R_FilmInit();
     R_DofInit();
     R_WaterRefractionInit();
-    R_ShockwaveInit();
     R_BeamFxInit();
     R_PlasmaInit();
     R_DlightVolumetricInit();
     R_SmokeInit();
+    R_FluidInit();
+    R_MarkInit();
+    R_ShockwaveInit();
+    R_HeatHazeInit();
+    R_SunShaftsInit();
+    R_SsrInit();
+    R_LavaInit();
 
     R_QLPostInit();
 
@@ -1775,6 +1782,7 @@ void R_Init(void) {
     GLSL_InitGPUShaders();
 
     R_PlasmaSetCaps();
+    R_AoStartup();
 
     R_InitVaos();
 
@@ -1812,17 +1820,25 @@ void RE_Shutdown(qboolean destroyWindow) {
     ri.Cmd_RemoveCommand("minimize");
     ri.Cmd_RemoveCommand("gfxmeminfo");
     ri.Cmd_RemoveCommand("exportCubemaps");
+    ri.Cmd_RemoveCommand("filmLutReload");
 
     if (tr.registered) {
         R_IssuePendingRenderCommands();
         R_VideoReadbackShutdown();
+        R_FluidShutdown();
         R_SmokeShutdown();
+        R_MarkShutdown();
         R_ShutDownQueries();
+        R_ShockwaveShutdown();
         R_BeamFxShutdown();
         R_PlasmaShutdown();
-        R_SoftSpritesShutdown();
-        R_ShockwaveShutdown();
+        R_HeatHazeShutdown();
+        R_SunShaftsShutdown();
         R_DlightVolumetricShutdown();
+        R_SsrShutdown();
+        R_LavaShutdown();
+        R_AoShutdown();
+        R_SoftSpritesShutdown();
         if (glRefConfig.framebufferObject)
             FBO_Shutdown();
         R_DeleteTextures();
