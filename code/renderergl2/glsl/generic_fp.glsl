@@ -39,6 +39,18 @@ void main()
 	}
 
 	gl_FragColor.rgb = color.rgb * var_Color.rgb;
+#if defined(USE_AO)
+	if (u_AoParams.x > 0.5)
+	{
+		float v = texture2D(u_AoMap, gl_FragCoord.xy * r_FBufScale).r;
+		// GTAO's multiple bounce fit for a mid grey: the albedo is in
+		// another stage
+		if (u_AoParams.z > 0.5)
+			v = max(v, ((v * 0.4838 - 1.2763) * v + 1.7924) * v);
+		gl_FragColor.rgb *= v;
+	}
+#endif
+
 	if (u_SoftParams.x > 0.0)
 	{
 		float fragZ  = u_ViewInfo.y / mix(u_ViewInfo.x, 1.0, gl_FragCoord.z);
@@ -63,17 +75,5 @@ void main()
 			alpha = 1.0;
 		}
 	}
-
-#if defined(USE_AO)
-	if (u_AoParams.x > 0.5)
-	{
-		float v = texture2D(u_AoMap, gl_FragCoord.xy * r_FBufScale).r;
-		// GTAO's multiple bounce fit for a mid grey: the albedo is in
-		// another stage
-		if (u_AoParams.z > 0.5)
-			v = max(v, ((v * 0.4838 - 1.2763) * v + 1.7924) * v);
-		gl_FragColor.rgb *= v;
-	}
-#endif
 	gl_FragColor.a = alpha;
 }

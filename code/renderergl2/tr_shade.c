@@ -1146,9 +1146,9 @@ static void RB_IterateStagesGeneric(shaderCommands_t* input) {
 
         GLSL_BindProgram(sp);
 
+        RB_SetSoftParams(sp, pStage);
         if (!backEnd.depthFill)
             RB_SetAoParams(sp, RB_AoStage(input, pStage));
-        RB_SetSoftParams(sp, pStage);
 
         GLSL_SetUniformMat4(sp, UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
         GLSL_SetUniformVec3(sp, UNIFORM_VIEWORIGIN, backEnd.viewParms.or.origin);

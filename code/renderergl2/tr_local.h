@@ -2433,6 +2433,20 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterMask(drawSurf_t* drawSurfs, int numDrawSurfs);
 void RB_WaterRefraction(FBO_t* fbo, ivec4_t box);
 
+/* soft sprites (tr_softsprites.c) */
+#define SOFT_TMU 12 /* the opaque depth soft sprites read, bound again before each soft draw */
+extern cvar_t* r_softSprites;
+extern cvar_t* r_softSpritesScale;
+extern cvar_t* r_softSpritesStats;
+void R_SoftSpritesInit(void);
+void R_SoftSpritesShutdown(void);
+void R_SoftSpritesPolys(void);
+int RB_SoftSpritesOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
+void RB_SoftSpritesMidScene(const drawSurf_t* blended, int numBlended);
+void RB_SoftSpritesEndView(void);
+float RB_SoftSpriteSize(const drawSurf_t* drawSurf, int entityNum, const shader_t* shader);
+void RB_SetSoftParams(shaderProgram_t* sp, const shaderStage_t* pStage);
+
 /* shock waves */
 extern cvar_t* r_shockwave;
 void R_ShockwaveInit(void);
@@ -2484,6 +2498,7 @@ void R_LavaInit(void);
 void R_LavaShutdown(void);
 int R_LavaMode(void);
 qboolean RB_LavaSurface(shaderCommands_t* input, void (*original)(shaderCommands_t*));
+
 /* energy beams, the newer lightning gun styles (tr_beamfx.c) */
 extern cvar_t* r_beamFx;
 void R_BeamFxInit(void);
@@ -2502,20 +2517,6 @@ void R_AddPlasmaBolt(const refEntity_t* ent);
 void R_TakePlasmaBolts(trRefdef_t* refdef);
 void R_ClearPlasmaBolts(void);
 void RB_PlasmaBolts(FBO_t* fbo, ivec4_t box);
-
-/* soft sprites (tr_softsprites.c) */
-#define SOFT_TMU 12 /* the opaque depth soft sprites read, bound again before each soft draw */
-extern cvar_t* r_softSprites;
-extern cvar_t* r_softSpritesScale;
-extern cvar_t* r_softSpritesStats;
-void R_SoftSpritesInit(void);
-void R_SoftSpritesShutdown(void);
-void R_SoftSpritesPolys(void);
-int RB_SoftSpritesOpaqueSurfs(const drawSurf_t* drawSurfs, int numDrawSurfs);
-void RB_SoftSpritesMidScene(const drawSurf_t* blended, int numBlended);
-void RB_SoftSpritesEndView(void);
-float RB_SoftSpriteSize(const drawSurf_t* drawSurf, int entityNum, const shader_t* shader);
-void RB_SetSoftParams(shaderProgram_t* sp, const shaderStage_t* pStage);
 
 
 extern cvar_t* r_dlightVolumetric;
