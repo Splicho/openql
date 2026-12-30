@@ -594,6 +594,11 @@
     <ClCompile Include="..\..\code\cgame\cg_lavafx.c" />
     <ClCompile Include="..\..\code\cgame\cg_lightfx.c" />
     <ClCompile Include="..\..\code\cgame\cg_shockwave.c" />
+    <ClCompile Include="..\..\code\cgame\cg_lightningfx.c" />
+    <ClCompile Include="..\..\code\cgame\cg_railstyles.c" />
+    <ClCompile Include="..\..\code\cgame\cg_plasma.c" />
+    <ClCompile Include="..\..\code\cgame\cg_weaponfx.c" />
+    <ClCompile Include="..\..\code\cgame\cg_impactdebris.c" />
 </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\ui\ui_huddoc.h" />

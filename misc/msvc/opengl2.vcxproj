@@ -158,6 +158,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -285,6 +289,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -417,6 +425,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -531,6 +543,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -645,6 +661,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -759,6 +779,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\refract_fp.glsl ..\..
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_fp.glsl ..\..\build\dynamic\renderergl2\dlightvol_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dlightvol_vp.glsl ..\..\build\dynamic\renderergl2\dlightvol_vp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\shockwave_fp.glsl ..\..\build\dynamic\renderergl2\shockwave_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_vp.glsl ..\..\build\dynamic\renderergl2\beamfx_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\beamfx_fp.glsl ..\..\build\dynamic\renderergl2\beamfx_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_vp.glsl ..\..\build\dynamic\renderergl2\plasma_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\plasma_fp.glsl ..\..\build\dynamic\renderergl2\plasma_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\heathaze_fp.glsl ..\..\build\dynamic\renderergl2\heathaze_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\lavasmoke_fp.glsl ..\..\build\dynamic\renderergl2\lavasmoke_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\sunshafts_march_fp.glsl ..\..\build\dynamic\renderergl2\sunshafts_march_fp.c
@@ -871,6 +895,10 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl .
     <ClCompile Include="..\..\build\dynamic\renderergl2\dlightvol_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\dlightvol_vp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\shockwave_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\beamfx_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\beamfx_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\plasma_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\plasma_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\heathaze_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\lavasmoke_fp.c" />
     <ClCompile Include="..\..\build\dynamic\renderergl2\sunshafts_march_fp.c" />
@@ -993,6 +1021,8 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\dshadow_common.glsl .
     <ClCompile Include="..\..\code\renderergl2\tr_refract.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_dlightvol.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_shockwave.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_beamfx.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_plasma.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_heathaze.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_sunshafts.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_flares.c" />
