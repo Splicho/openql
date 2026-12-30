@@ -506,6 +506,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_impactSparksLifetime", "milliseconds the impact sparks last"},
     {"cg_impactSparksSize", "size of the impact sparks"},
     {"cg_impactSparksVelocity", "vertical speed of the impact sparks: negative falls, positive rises"},
+    {"cg_smoke_SG", "shotgun smoke"},
     {"cg_smokeRadius_GL", "size of grenade smoke; 0 for none"},
     {"cg_smokeRadius_RL", "size of rocket smoke; 0 for none"},
     {"cg_smokeRadius_NG", "size of nail smoke; 0 for none"},

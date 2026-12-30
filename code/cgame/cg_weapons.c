@@ -2566,7 +2566,20 @@ static void CG_ShotgunPattern(vec3_t origin, vec3_t origin2, int seed, int other
 }
 
 void CG_ShotgunFire(entityState_t* es) {
+    vec3_t v;
+    int contents;
+
     CG_ShotgunPattern(es->pos.trBase, es->origin2, es->eventParm, es->otherEntityNum);
+    if (cg_smoke_SG.integer) {
+        contents = CG_PointContents(es->pos.trBase, 0);
+        if (!(contents & CONTENTS_WATER) && cgs.glconfig.hardwareType != GLHW_RAGEPRO) {
+            vec3_t up;
+            VectorSubtract(es->origin2, es->pos.trBase, v);
+            VectorNormalize(v);
+            VectorSet(up, 0, 0, 8);
+            CG_SmokePuff(v, up, 32, 1, 1, 1, 0.33f, 900, cg.time, 0, LEF_PUFF_DONT_SCALE, cgs.media.shotgunSmokePuffShader);
+        }
+    }
 }
 
 void CG_ShotgunKillEffect(centity_t* cent) {
