@@ -593,7 +593,6 @@
     <ClCompile Include="..\..\code\cgame\cg_gorefluid.c" />
     <ClCompile Include="..\..\code\cgame\cg_gorestain.c" />
     <ClCompile Include="..\..\code\cgame\cg_lavafx.c" />
-    <ClCompile Include="..\..\code\cgame\cg_lightfx.c" />
     <ClCompile Include="..\..\code\cgame\cg_shockwave.c" />
 </ItemGroup>
   <ItemGroup>
