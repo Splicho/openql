@@ -7,6 +7,11 @@ uniform int       u_AlphaTest;
 uniform sampler2D u_SoftDepthMap;
 uniform vec4      u_SoftParams;  // x 1 / fade distance (0 off), y 0 fade alpha, 1 colour and alpha, 2 colour to white, 3 debug
 uniform vec4      u_ViewInfo;    // x zFar / zNear, y zFar, zw 1 / depth texture size
+#if defined(USE_AO)
+// ambient occlusion (tr_ao.c): set on lightmap and light grid stages only
+uniform sampler2D u_AoMap;
+uniform vec4      u_AoParams;  // x 1 where it applies, z 1 multiple bounces
+#endif
 
 varying vec2      var_DiffuseTex;
 
@@ -34,6 +39,18 @@ void main()
 	}
 
 	gl_FragColor.rgb = color.rgb * var_Color.rgb;
+#if defined(USE_AO)
+	if (u_AoParams.x > 0.5)
+	{
+		float v = texture2D(u_AoMap, gl_FragCoord.xy * r_FBufScale).r;
+		// GTAO's multiple bounce fit for a mid grey: the albedo is in
+		// another stage
+		if (u_AoParams.z > 0.5)
+			v = max(v, ((v * 0.4838 - 1.2763) * v + 1.7924) * v);
+		gl_FragColor.rgb *= v;
+	}
+#endif
+
 	if (u_SoftParams.x > 0.0)
 	{
 		float fragZ  = u_ViewInfo.y / mix(u_ViewInfo.x, 1.0, gl_FragCoord.z);
