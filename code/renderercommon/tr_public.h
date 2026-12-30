@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "tr_types.h"
 
-#define REF_API_VERSION 15
+#define REF_API_VERSION 16
 
 typedef struct {
     void (*Shutdown)(qboolean destroyWindow);
@@ -176,6 +176,8 @@ typedef struct {
     void (*Sys_GLimpInit)(void);
     qboolean (*Sys_LowPhysicalMemory)(void);
     qboolean (*SleepMicroseconds)(int64_t usec);
+    void (*PresentGate)(void);
+    qboolean (*PacingActive)(void);
 } refimport_t;
 
 #ifdef USE_RENDERER_DLOPEN

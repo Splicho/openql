@@ -1,21 +1,21 @@
 /*
 ===========================================================================
-Copyright (C) 2026 ioquakelive contributors
+Copyright (C) 2026 OpenQL contributors
 
-This file is part of ioquakelive source code.
+This file is part of OpenQL source code.
 
-ioquakelive source code is free software; you can redistribute it
+OpenQL source code is free software; you can redistribute it
 and/or modify it under the terms of the GNU General Public License as
 published by the Free Software Foundation; either version 2 of the License,
 or (at your option) any later version.
 
-ioquakelive source code is distributed in the hope that it will be
+OpenQL source code is distributed in the hope that it will be
 useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with ioquakelive source code; if not, write to the Free Software
+along with OpenQL source code; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
@@ -742,7 +742,9 @@ static int SS_PickFogs(float reach, vec4_t mins[SS_MAX_FOGS], vec4_t maxs[SS_MAX
 
 /*
 The dynamic lights nearest the eye that can light the march's air, and
-one colour for their glow, weighted towards the near and the large.
+one colour for their glow, weighted towards the near and the large.  Only
+lights whose sphere reaches into the view count: one behind the camera
+lights no air the march sees, and would tint the glow of the others.
 */
 static int SS_PickDlights(float reach, vec4_t pos[SS_MAX_DLIGHTS], vec3_t color) {
     const float* eye = backEnd.viewParms.or.origin;
@@ -758,6 +760,8 @@ static int SS_PickDlights(float reach, vec4_t pos[SS_MAX_DLIGHTS], vec3_t color)
             continue;
         d = Distance(dl->origin, eye) - dl->radius;
         if (d > reach || (n == SS_MAX_DLIGHTS && d >= dists[n - 1]))
+            continue;
+        if (R_CullPointAndRadiusEx(dl->origin, dl->radius, backEnd.viewParms.frustum, 4) == CULL_OUT)
             continue;
 
         w = dl->radius / (dl->radius + MAX(d, 0.0f));
