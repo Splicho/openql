@@ -1762,13 +1762,13 @@ void R_Init(void) {
     R_WaterRefractionInit();
     R_BeamFxInit();
     R_PlasmaInit();
-    R_DlightVolumetricInit();
     R_SmokeInit();
     R_FluidInit();
     R_MarkInit();
     R_ShockwaveInit();
     R_HeatHazeInit();
     R_SunShaftsInit();
+    R_DlightVolumetricInit();
     R_SsrInit();
     R_LavaInit();
 

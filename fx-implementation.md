@@ -385,6 +385,7 @@ the air towards the eye: a halo around each, cut by whatever is in front of it. 
 - Left out: smoke density (tr_smoke.c's volume is private), extinction along the ray, a temporal filter for the
   march.
 
+
 ## Liquid gore (FX-17)
 
 `cg_goreQuality 1` (default, for play) or `2` (video capture) with `cg_gore >= 1`

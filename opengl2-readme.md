@@ -157,6 +157,7 @@ Cvars for simple rendering features:
 *  `r_dlightVolumetricTest`         - N synthetic lights in front of the
                                    camera glow instead of the scene's
                                    (to measure the cost), 0 off.
+
 *  `r_ao`                           - Ground-truth ambient occlusion (GTAO)
                                    for corners, edges and joints. It only
                                    darkens ambient light (lightmaps and the
