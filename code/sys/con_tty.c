@@ -295,53 +295,56 @@ char* CON_Input(void) {
 
         return NULL;
     } else if (stdin_active) {
-        // Piped stdin: read whatever is available, but only hand back whole
-        // lines. A read can stop in the middle of a command when the writer
-        // sends more than one buffer's worth; the rest stays here for the
-        // next frame instead of being executed as a separate, broken command.
-        static char pending[MAX_EDIT_LINE];
-        static int pendingLen;
-        int len, cut;
-        fd_set fdset;
-        struct timeval timeout;
+        static char input[MAX_EDIT_LINE];
+        static int inputPos, inputLen, lineLen;
+        static qboolean discardLine;
 
-        FD_ZERO(&fdset);
-        FD_SET(STDIN_FILENO, &fdset);
-        timeout.tv_sec = 0;
-        timeout.tv_usec = 0;
-        if (pendingLen < (int)sizeof(pending) &&
-            select(STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) != -1 && FD_ISSET(STDIN_FILENO, &fdset)) {
-            len = read(STDIN_FILENO, pending + pendingLen, sizeof(pending) - pendingLen);
+        if (inputPos == inputLen) {
+            fd_set fdset;
+            struct timeval timeout = {0, 0};
+
+            FD_ZERO(&fdset);
+            FD_SET(STDIN_FILENO, &fdset);
+            if (select(STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) <= 0)
+                return NULL;
+
+            int len = read(STDIN_FILENO, input, sizeof(input));
+            if (len < 0)
+                return NULL;
             if (len == 0) {
                 stdin_active = qfalse;
-            } else if (len > 0) {
-                pendingLen += len;
+                if (lineLen == 0)
+                    return NULL;
+                text[lineLen] = '\0';
+                lineLen = 0;
+                return text;
             }
+            inputPos = 0;
+            inputLen = len;
         }
 
-        if (pendingLen <= 0)
-            return NULL;
-
-        // Up to and including the last line end; everything when the stream
-        // ended or a single line fills the whole buffer.
-        for (cut = pendingLen; cut > 0 && pending[cut - 1] != '\n'; cut--)
-            ;
-        if (cut == 0) {
-            if (stdin_active && pendingLen < (int)sizeof(pending))
-                return NULL;
-            cut = pendingLen;
+        // A pipe read can split a command across frames.
+        while (inputPos < inputLen) {
+            char ch = input[inputPos++];
+            if (ch == '\n') {
+                if (discardLine) {
+                    discardLine = qfalse;
+                    continue;
+                }
+                text[lineLen] = '\0';
+                lineLen = 0;
+                return text;
+            }
+            if (discardLine)
+                continue;
+            if (lineLen == sizeof(text) - 1) {
+                Com_Printf("WARNING: stdin command exceeds %d bytes, discarding line\n", (int)sizeof(text) - 1);
+                lineLen = 0;
+                discardLine = qtrue;
+                continue;
+            }
+            text[lineLen++] = ch;
         }
-        if (cut > (int)sizeof(text) - 1)
-            cut = sizeof(text) - 1;
-
-        Com_Memcpy(text, pending, cut);
-        text[cut] = 0;
-        pendingLen -= cut;
-        memmove(pending, pending + cut, pendingLen);
-
-        if (cut > 0 && text[cut - 1] == '\n')
-            text[cut - 1] = 0;
-        return text;
     }
     return NULL;
 }
