@@ -330,6 +330,28 @@ static qboolean RB_SkipInDepthFill(const shader_t* shader) {
     return shader->sort != SS_OPAQUE && shader->sort != SS_PORTAL;
 }
 
+/*
+The depth prepass in two parts, for the contact shadows (tr_contactshadow.c):
+first what the light map already knows (the world, brush models, and the view
+weapon, which casts nothing), then the other models.  The depth in between is
+the world's alone.
+*/
+static qboolean RB_SkipInPrepassPart(int entityNum) {
+    qboolean world;
+
+    if (!backEnd.prepassPart || !backEnd.depthFill)
+        return qfalse;
+    if (entityNum == REFENTITYNUM_WORLD) {
+        world = qtrue;
+    } else {
+        const trRefEntity_t* ent = &backEnd.refdef.entities[entityNum];
+        const model_t* model = ent->e.reType == RT_MODEL ? R_GetModelByHandle(ent->e.hModel) : NULL;
+
+        world = (ent->e.renderfx & RF_DEPTHHACK) || (model && model->type == MOD_BRUSH);
+    }
+    return backEnd.prepassPart == 1 ? !world : world;
+}
+
 void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs) {
     shader_t *shader = NULL, *oldShader;
     int fogNum, oldFogNum;
@@ -363,7 +385,7 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs) {
 
     for (i = 0, drawSurf = drawSurfs; i < numDrawSurfs; i++, drawSurf++) {
         if (drawSurf->sort == oldSort && drawSurf->cubemapIndex == oldCubemapIndex) {
-            if (RB_SkipInDepthFill(shader))
+            if (RB_SkipInDepthFill(shader) || RB_SkipInPrepassPart(entityNum))
                 continue;
 
             rb_surfaceTable[*drawSurf->surface](drawSurf->surface);
@@ -386,7 +408,7 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs) {
             oldCubemapIndex = cubemapIndex;
         }
 
-        if (RB_SkipInDepthFill(shader))
+        if (RB_SkipInDepthFill(shader) || RB_SkipInPrepassPart(entityNum))
             continue;
 
         if (entityNum != oldEntityNum) {
@@ -733,7 +755,20 @@ const void* RB_DrawSurfs(const void* data) {
 
         backEnd.depthFill = qtrue;
         qglColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+        if (!isShadowView && RB_ContactShadowSplitPrepass(oldFbo)) {
+            // the contact shadows need the world's depth alone: models cast
+            // on the world, the world only on models (its shadows on itself
+            // are in the light map already)
+            backEnd.prepassPart = 1;
+            RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+            RB_ContactShadowCaptureWorldDepth(oldFbo);
+            SetViewportAndScissor();
+            backEnd.prepassPart = 2;
+            RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+            backEnd.prepassPart = 0;
+        } else {
+            RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
+        }
         qglColorMask(!backEnd.colorMask[0], !backEnd.colorMask[1], !backEnd.colorMask[2], !backEnd.colorMask[3]);
         backEnd.depthFill = qfalse;
 
@@ -933,6 +968,9 @@ const void* RB_DrawSurfs(const void* data) {
             // ambient occlusion for the main pass, main view only
             RB_AoPass(oldFbo);
 
+            // contact shadows for the main pass, main view only
+            RB_ContactShadowPass(oldFbo);
+
             // the material pass of the screen space reflections, main view only
             RB_SsrMaterialPass(cmd->drawSurfs, cmd->numDrawSurfs, oldFbo);
         }
@@ -995,6 +1033,10 @@ const void* RB_DrawSurfs(const void* data) {
         RB_RenderFlares();
     }
 
+    // r_taa: the motion buffer of the view, now that its depth is complete
+    if (!isShadowView)
+        RB_TaaMotion(cmd->drawSurfs, cmd->numDrawSurfs);
+
     if (glRefConfig.framebufferObject && tr.renderCubeFbo && backEnd.viewParms.targetFbo == tr.renderCubeFbo) {
         cubemap_t* cubemap = &tr.cubemaps[backEnd.viewParms.targetFboCubemapIndex];
 
@@ -1004,6 +1046,7 @@ const void* RB_DrawSurfs(const void* data) {
     }
 
     RB_AoEndView();
+    RB_ContactShadowEndView();
 
     backEnd.viewParms.isMirror = qfalse;
     backEnd.viewParms.flags = 0;
@@ -1131,6 +1174,7 @@ const void* RB_SwapBuffers(const void* data) {
         RB_EndSurface();
     }
 
+    RB_TaaEndFrame();
     if (r_showImages->integer) {
         RB_ShowImages();
     }
@@ -1281,12 +1325,20 @@ const void* RB_PostProcess(const void* data) {
     // under the smoke, the haze last so it covers the others.
     if (cmd) {
         RB_Ssr(srcFbo, srcBox);
+        // the indirect light of the next frame, from the lit surfaces alone
+        RB_SsgiPost(srcFbo, srcBox);
         RB_Smoke(srcFbo, srcBox);
     }
     RB_SunShafts(srcFbo, srcBox);
     // Smoke over lava sits in the air like the sun shafts, under the haze.
     RB_LavaSmoke(srcFbo, srcBox);
     RB_DepthHaze(srcFbo, srcBox);
+
+    // Temporal anti-aliasing: last of the scene-referred passes, so the
+    // exposure, bloom, refraction, blur, depth of field and film all work on
+    // the resolved image and the grain never gets into its history.
+    if (cmd)
+        RB_Taa(srcFbo, srcBox);
 
     if (srcFbo) {
         if (r_hdr->integer && (r_toneMap->integer || r_forceToneMap->integer)) {
@@ -1308,6 +1360,7 @@ const void* RB_PostProcess(const void* data) {
 
     // r_aoDebug: the occlusion as it is, past the exposure and tone mapping
     RB_AoDebug(srcFbo);
+    RB_ContactShadowDebug(srcFbo);
 
     // From here on the image is display-referred, which is what the passes
     // below expect: they go through an 8 bit scratch target.

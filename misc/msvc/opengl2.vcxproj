@@ -205,6 +205,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -329,6 +336,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <Midl>
@@ -458,6 +472,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -569,6 +590,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -680,6 +708,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -791,6 +826,13 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcolorcorrect_fp.gls
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlbrightpass_fp.glsl ..\..\build\dynamic\renderergl2\qlbrightpass_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlblur_fp.glsl ..\..\build\dynamic\renderergl2\qlblur_fp.c
 cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\..\build\dynamic\renderergl2\qlcombine_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\contactshadow_fp.glsl ..\..\build\dynamic\renderergl2\contactshadow_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_fp.glsl ..\..\build\dynamic\renderergl2\ssgi_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\ssgi_vp.glsl ..\..\build\dynamic\renderergl2\ssgi_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_fp.glsl ..\..\build\dynamic\renderergl2\taa_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taa_vp.glsl ..\..\build\dynamic\renderergl2\taa_vp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_fp.glsl ..\..\build\dynamic\renderergl2\taavelocity_fp.c
+cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\taavelocity_vp.glsl ..\..\build\dynamic\renderergl2\taavelocity_vp.c
 </Command>
     </PreBuildEvent>
     <ClCompile>
@@ -1008,6 +1050,16 @@ cscript.exe glsl_stringify.vbs ..\..\code\renderergl2\glsl\qlcombine_fp.glsl ..\
     <ClCompile Include="..\..\code\renderergl2\tr_fluid.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_lava.c" />
     <ClCompile Include="..\..\code\renderergl2\tr_ssr.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\contactshadow_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssgi_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\ssgi_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\taa_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\taa_vp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\taavelocity_fp.c" />
+    <ClCompile Include="..\..\build\dynamic\renderergl2\taavelocity_vp.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_ssgi.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_taa.c" />
+    <ClCompile Include="..\..\code\renderergl2\tr_contactshadow.c" />
 </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\code\cgame\tr_types.h" />
